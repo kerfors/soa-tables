@@ -84,8 +84,8 @@ without suffix is the anchor table's own property id; one with suffix `-t{n}` na
 
 ## Parts of an item
 
-Values that only exist inside one item are named by the printed row they sit in, or numbered by their position
-in the item, from 1, two digits:
+Values that only exist inside one item are named by the printed row they sit in (`rNNN`, three digits, as for rows),
+or numbered by their position in the item, from 1, two digits (`dNN`):
 
 | Element | localId | From |
 |---|---|---|
