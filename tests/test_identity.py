@@ -184,10 +184,10 @@ def test_two_matches_on_the_same_pair_stop_minting():
 
 
 def test_part_and_review_ids():
-    assert I.property_value_id("u-t01-c005", 1) == "u-t01-c005-v01"
+    assert I.property_value_id("u-t01-c005", 1) == "u-t01-c005-r001"
     assert I.document_reference_id("u-t01-n-a", 3) == "u-t01-n-a-d03"
     with pytest.raises(ValueError):
-        I.property_value_id("u-t01-c005", 100)
+        I.property_value_id("u-t01-c005", 1000)
     with pytest.raises(ValueError):
         I.document_reference_id("u-t01-n-a", 0)
     assert I.match_id("t02-r004", "t01-r012") == "match-t01-r012--t02-r004"

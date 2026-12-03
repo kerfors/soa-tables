@@ -11,7 +11,7 @@ IRI templates ({B} = base, {M} = the protocol file's IRI):
 Local ids (one transcription of one file):
   table t01 | row t01-r026 | column t01-c005 | cell t01-r026-c005 | annotation t01-n-{marker}[-r016]
   cross-table: u-{local id of the member in the lowest table} | consolidated cell m-{row anchor}-{column anchor}
-  unified property u-{earliest member row} | column property value {column}-v01 | document reference {note}-d01
+  unified property u-{earliest member row} | column property value {column}-r{row} | document reference {note}-d01
   match match-{row}--{row} (sorted) | decision decision-{sidecar entry id}
 
 Minting fails on a number that does not fit its width and on two elements with the same local id.
@@ -122,9 +122,9 @@ def consolidated_cell_id(row_anchor: str, column_anchor: str) -> str:
     return f"m-{row_anchor}-{column_anchor}"
 
 
-def property_value_id(column_local_id: str, n: int) -> str:
-    """The n-th value (from 1) in a unified column's property_values."""
-    return f"{column_local_id}-v{padded(n, PART_WIDTH)}"
+def property_value_id(column_local_id: str, row_position: int) -> str:
+    """A unified column's value in the property row printed at row_position of the column's anchor table (B9)."""
+    return f"{column_local_id}-r{padded(row_position, POSITION_WIDTH)}"
 
 
 def document_reference_id(annotation_local_id: str, n: int) -> str:
@@ -299,12 +299,28 @@ def mint_properties(resolved_tables: list, consolidated: dict, tables: dict) -> 
     return _unique(pairs, "unified properties")
 
 
-def mint_parts(consolidated: dict, cons: dict) -> dict:
-    """Parts of an item, numbered by position from 1. cons: mint_consolidated(...) result.
+def _property_value_pairs(consolidated: dict, cons: dict, tables: dict) -> list:
+    """((xcol_id, n), id) for every column property value, n = its position from 1. The id names the property row
+    by its printed position in the column's own table (`source_property_id`, B9); that table must be the column's
+    anchor (lowest) table, or minting stops."""
+    pairs = []
+    for seg in consolidated["timeline_segments"].values():
+        for c in seg:
+            col = cons["columns"][c["xcol_id"]]
+            t = c["source_columns"][0]["table_num"]
+            if not col.startswith(f"u-{table_id(t)}-"):
+                raise ValueError(f"{c['xcol_id']}: own table {t} is not the anchor of {col}")
+            for n, pv in enumerate(c["property_values"], 1):
+                row = tables[t]["rows"][pv["source_property_id"]]
+                pairs.append(((c["xcol_id"], n), property_value_id(col, int(row.rsplit("-r", 1)[1]))))
+    return pairs
+
+
+def mint_parts(consolidated: dict, cons: dict, tables: dict) -> dict:
+    """Parts of an item. cons: mint_consolidated(...) result; tables: {table_number: mint_table(...) result}.
+    Column property values by their property row (B9), document references by position from 1.
     Returns {'property_values': {(xcol_id, n): id}, 'document_references': {(xannot_id, n): id}}."""
-    values = _unique([((c["xcol_id"], n), property_value_id(cons["columns"][c["xcol_id"]], n))
-                      for seg in consolidated["timeline_segments"].values() for c in seg
-                      for n in range(1, len(c["property_values"]) + 1)], "column property values")
+    values = _unique(_property_value_pairs(consolidated, cons, tables), "column property values")
     refs = _unique([((an["xannot_id"], n), document_reference_id(cons["annotations"][an["xannot_id"]], n))
                     for an in consolidated["unified_annotations"]
                     for n in range(1, len(an.get("document_references", [])) + 1)], "document references")
@@ -335,7 +351,7 @@ def mint_all(resolved_tables: list, consolidated: dict, match_items: list, corre
     cons = mint_consolidated(consolidated, tables)
     out = {"tables": tables, "consolidated": cons,
            "properties": mint_properties(resolved_tables, consolidated, tables),
-           **mint_parts(consolidated, cons), **mint_review(match_items, corrections_doc, tables)}
+           **mint_parts(consolidated, cons, tables), **mint_review(match_items, corrections_doc, tables)}
     for k in ("properties", "property_values", "document_references", "decisions"):
         ids.extend(out[k].values())
     ids.extend(out["matches"])

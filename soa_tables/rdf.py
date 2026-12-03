@@ -323,6 +323,8 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
                 add(pnode, ST.propertyType, _string(pv["property_type"]))
                 add(pnode, ST.propertyName, _string(pv["property_name"]))
                 add(pnode, ST.value, _string(pv["value"]))
+                add(pnode, ST.propertyRow,
+                    el(tables[c["source_columns"][0]["table_num"]]["rows"][pv["source_property_id"]]))
             for s in c["source_columns"]:
                 add(node, ST.member, el(tables[s["table_num"]]["columns"][s["column_id"]]))
                 col_member[(c["xcol_id"], s["table_num"])] = s["column_id"]
@@ -641,7 +643,8 @@ def graph_to_json(ds: Dataset) -> dict:
             "xcol_id": lid(s), "composite_label": str(one(s, ST.compositeLabel)), "segment": str(one(s, ST.segment)),
             "population_track": None if track is None else str(track),
             "property_values": [{"level": val(opt(v, ST.level)), "property_name": str(one(v, ST.propertyName)),
-                                 "property_type": str(one(v, ST.propertyType)), "value": str(one(v, ST.value))}
+                                 "property_type": str(one(v, ST.propertyType)), "value": str(one(v, ST.value)),
+                                 "source_property_id": lid(one(v, ST.propertyRow))}
                                 for v in values],
             "source_columns": sources,
             **({"within": sorted(within_of[s], key=_sort_key)} if s in within_of else {}),
@@ -736,7 +739,7 @@ FIELDS = {
                 "source_columns", "within", "contains"}, set()),
     "within": ({"xcol_id", "correction_id"}, set()),
     "contains": ({"xcol_id", "correction_id"}, set()),
-    "property_value": ({"level", "property_name", "property_type", "value"}, set()),
+    "property_value": ({"level", "property_name", "property_type", "value", "source_property_id"}, set()),
     "source_column": ({"table_id", "table_num", "column_id", "column_position"}, set()),
     "cell": ({"xact_id", "xcol_id", "consolidated_value", "source_values"}, set()),
     "annotation": ({"xannot_id", "annotation_type", "annotation_text", "display_markers", "source_occurrences",
@@ -829,7 +832,9 @@ def canonical(consolidated: dict, resolved: list, minted: dict) -> dict:
         for c in seg:
             c = _keep(c, "column")
             c["xcol_id"] = cols[c["xcol_id"]]
-            c["property_values"] = [_keep(v, "property_value") for v in c["property_values"]]
+            own = tables[c["source_columns"][0]["table_num"]]["rows"]
+            c["property_values"] = [{**_keep(v, "property_value"), "source_property_id": own[v["source_property_id"]]}
+                                    for v in c["property_values"]]
             sources = []
             for s in c["source_columns"]:
                 s = _keep(s, "source_column")

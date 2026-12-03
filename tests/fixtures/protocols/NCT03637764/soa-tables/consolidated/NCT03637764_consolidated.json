@@ -1,9 +1,9 @@
 {
   "schema_name": "soa-tables-consolidated",
-  "schema_version": "1.8",
+  "schema_version": "1.9",
   "protocol_id": "NCT03637764",
   "consolidation_metadata": {
-    "consolidated_at": "2026-10-03T15:50:48.248341+00:00",
+    "consolidated_at": "2026-12-03T18:37:43.714336+00:00",
     "consolidator": "soa_tables.consolidate v1.2",
     "source_tables": [
       {
@@ -73,16 +73,16 @@
             "property_comment": "Atezolizumab relative nominal sampling times (SOI, EOI, EOI +30 min), referenced to atezolizumab start of infusion; '-' where no atezolizumab timepoint applies. Within-visit timing -> timepoint. Drug-specific: governs the atezolizumab PK/ADA rows. Parallel to row 6 (isatuximab scale); stacked levels 4 and 5 follow print order, not a parent-child relation."
           },
           {
-            "hierarchical_level": 5,
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "property_type": "timepoint",
-            "property_comment": "Isatuximab relative nominal sampling times (SOI, EOI, EOI +4h, 72h, 168h (SOI of Day 8), EOI +1h), referenced to isatuximab start of infusion; '-' where no isatuximab timepoint applies. Within-visit timing -> timepoint. Drug-specific: governs the isatuximab PK/ADA rows. Parallel to row 4; this row carries the finest column split of the table."
-          },
-          {
             "hierarchical_level": null,
             "property_name": "Sample time window Atezolizumab",
             "property_type": "window",
             "property_comment": "Allowed sampling windows for the atezolizumab timepoints in row 4 ([-24h, SOI], ±5 min, ±10 min). Window qualifier of row 4; does not by itself distinguish columns -> level null."
+          },
+          {
+            "hierarchical_level": 5,
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "property_type": "timepoint",
+            "property_comment": "Isatuximab relative nominal sampling times (SOI, EOI, EOI +4h, 72h, 168h (SOI of Day 8), EOI +1h), referenced to isatuximab start of infusion; '-' where no isatuximab timepoint applies. Within-visit timing -> timepoint. Drug-specific: governs the isatuximab PK/ADA rows. Parallel to row 4; this row carries the finest column split of the table."
           },
           {
             "hierarchical_level": null,
@@ -182,18 +182,18 @@
       "property_comment": "Atezolizumab relative nominal sampling times (SOI, EOI, EOI +30 min), referenced to atezolizumab start of infusion; '-' where no atezolizumab timepoint applies. Within-visit timing -> timepoint. Drug-specific: governs the atezolizumab PK/ADA rows. Parallel to row 6 (isatuximab scale); stacked levels 4 and 5 follow print order, not a parent-child relation."
     },
     {
-      "property_id": "prop-006",
-      "property_type": "timepoint",
-      "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-      "hierarchical_level": 5,
-      "property_comment": "Isatuximab relative nominal sampling times (SOI, EOI, EOI +4h, 72h, 168h (SOI of Day 8), EOI +1h), referenced to isatuximab start of infusion; '-' where no isatuximab timepoint applies. Within-visit timing -> timepoint. Drug-specific: governs the isatuximab PK/ADA rows. Parallel to row 4; this row carries the finest column split of the table."
-    },
-    {
       "property_id": "prop-005",
       "property_type": "window",
       "property_name": "Sample time window Atezolizumab",
       "hierarchical_level": null,
       "property_comment": "Allowed sampling windows for the atezolizumab timepoints in row 4 ([-24h, SOI], ±5 min, ±10 min). Window qualifier of row 4; does not by itself distinguish columns -> level null."
+    },
+    {
+      "property_id": "prop-006",
+      "property_type": "timepoint",
+      "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+      "hierarchical_level": 5,
+      "property_comment": "Isatuximab relative nominal sampling times (SOI, EOI, EOI +4h, 72h, 168h (SOI of Day 8), EOI +1h), referenced to isatuximab start of infusion; '-' where no isatuximab timepoint applies. Within-visit timing -> timepoint. Drug-specific: governs the isatuximab PK/ADA rows. Parallel to row 4; this row carries the finest column split of the table."
     },
     {
       "property_id": "prop-007",
@@ -1622,19 +1622,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Screening (up to 28 days before Day 1)"
+            "value": "Screening (up to 28 days before Day 1)",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Screening (up to 28 days before Day 1)"
+            "value": "Screening (up to 28 days before Day 1)",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "D-28 to D-15"
+            "value": "D-28 to D-15",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1656,19 +1659,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Screening (up to 28 days before Day 1)"
+            "value": "Screening (up to 28 days before Day 1)",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Screening (up to 28 days before Day 1)"
+            "value": "Screening (up to 28 days before Day 1)",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "D-14 to D-1"
+            "value": "D-14 to D-1",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1690,19 +1696,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "D1 (±1)"
+            "value": "D1 (±1)",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1724,19 +1733,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "D8 (± 1)"
+            "value": "D8 (± 1)",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1758,19 +1770,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "D15 (±1)"
+            "value": "D15 (±1)",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1792,19 +1807,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Cycle 2 and Beyond"
+            "value": "Cycle 2 and Beyond",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "D1 (± 2)"
+            "value": "D1 (± 2)",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1826,19 +1844,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "End of Treatment (EOT)"
+            "value": "End of Treatment (EOT)",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": ""
+            "value": "",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "30 (±7) days after last IMPs admin"
+            "value": "30 (±7) days after last IMPs admin",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1860,19 +1881,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Post Treatment Follow-up Phase"
+            "value": "Post Treatment Follow-up Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Safety follow-up Period"
+            "value": "Safety follow-up Period",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "At 60 (±7) days after last IMPs admin"
+            "value": "At 60 (±7) days after last IMPs admin",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1894,19 +1918,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Post Treatment Follow-up Phase"
+            "value": "Post Treatment Follow-up Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Safety follow-up Period"
+            "value": "Safety follow-up Period",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "At 90 (±7) days after last IMPs admin"
+            "value": "At 90 (±7) days after last IMPs admin",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1928,19 +1955,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Post Treatment Follow-up Phase"
+            "value": "Post Treatment Follow-up Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "period",
             "property_name": "Cycle / Follow-up Period",
-            "value": "Survival follow-up"
+            "value": "Survival follow-up",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Study Day / Visit Timing",
-            "value": "Every 90 days (±7) after last safety follow-up"
+            "value": "Every 90 days (±7) after last safety follow-up",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -1964,43 +1994,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "SOI"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "SOI"
+            "value": "SOI",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "SOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2022,43 +2059,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "EOI"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "EOI",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "±5 min"
+            "value": "±5 min",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2080,43 +2124,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "EOI +30 min"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "EOI +30 min",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "±10 min"
+            "value": "±10 min",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2138,43 +2189,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "EOI"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "EOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±10 min"
+            "value": "±10 min",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2196,43 +2254,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "EOI +4h"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "EOI +4h",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±30 min"
+            "value": "±30 min",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2254,43 +2319,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "72h"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "72h",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±5 h"
+            "value": "±5 h",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2312,43 +2384,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "168h (SOI of Day 8)"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "168h (SOI of Day 8)",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2370,43 +2449,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D15"
+            "value": "D15",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "SOI"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "SOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2428,43 +2514,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D15"
+            "value": "D15",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "EOI"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "EOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±10 min"
+            "value": "±10 min",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2486,43 +2579,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 2"
+            "value": "Cycle 2",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "SOI"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "SOI"
+            "value": "SOI",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "SOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2544,43 +2644,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 2"
+            "value": "Cycle 2",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2602,43 +2709,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 2"
+            "value": "Cycle 2",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "EOI"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "EOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±10 min"
+            "value": "±10 min",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2660,43 +2774,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 3"
+            "value": "Cycle 3",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "SOI"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "SOI"
+            "value": "SOI",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "SOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2718,43 +2839,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 3"
+            "value": "Cycle 3",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2776,43 +2904,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 4"
+            "value": "Cycle 4",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "SOI"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "SOI"
+            "value": "SOI",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "SOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2834,43 +2969,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 4"
+            "value": "Cycle 4",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2892,43 +3034,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 4"
+            "value": "Cycle 4",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "EOI"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "EOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±10 min"
+            "value": "±10 min",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -2950,43 +3099,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Cycle 4"
+            "value": "Cycle 4",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "EOI +1h"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "EOI +1h",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "±10 min"
+            "value": "±10 min",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -3008,43 +3164,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Subsequent Cycles"
+            "value": "Subsequent Cycles",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "SOI"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "SOI"
+            "value": "SOI",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "[-24h, SOI]"
+            "value": "[-24h, SOI]",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "SOI",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -3066,43 +3229,50 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "Subsequent Cycles"
+            "value": "Subsequent Cycles",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day within the Cycle",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -3124,37 +3294,43 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Post-treatment"
+            "value": "Post-treatment",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "EOT"
+            "value": "EOT",
+            "source_property_id": "prop-002"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -3176,37 +3352,43 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study Phase",
-            "value": "Post-treatment"
+            "value": "Post-treatment",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle",
-            "value": "FUP (90±7 days)"
+            "value": "FUP (90±7 days)",
+            "source_property_id": "prop-002"
           },
           {
             "level": 4,
             "property_type": "timepoint",
             "property_name": "Sample RNT (h) Ref: SOI Atezolizumab",
-            "value": "-"
-          },
-          {
-            "level": 5,
-            "property_type": "timepoint",
-            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-004"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Atezolizumab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-005"
+          },
+          {
+            "level": 5,
+            "property_type": "timepoint",
+            "property_name": "Sample RNT (h) Ref: SOI Isatuximab",
+            "value": "-",
+            "source_property_id": "prop-006"
           },
           {
             "level": null,
             "property_type": "window",
             "property_name": "Sample time window Isatuximab",
-            "value": "-"
+            "value": "-",
+            "source_property_id": "prop-007"
           }
         ],
         "source_columns": [
@@ -3228,13 +3410,15 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Screening"
+            "value": "Screening",
+            "source_property_id": "prop-001"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "D-28 to D-1"
+            "value": "D-28 to D-1",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -3256,19 +3440,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle / visit",
-            "value": "Cycle 1"
+            "value": "Cycle 1",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "D1 (-1 day)"
+            "value": "D1 (-1 day)",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -3290,19 +3477,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle / visit",
-            "value": "Cycle 2"
+            "value": "Cycle 2",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -3324,19 +3514,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle / visit",
-            "value": "Cycle 3"
+            "value": "Cycle 3",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -3358,19 +3551,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Treatment Phase"
+            "value": "Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle / visit",
-            "value": "Cycle 5 and Beyond"
+            "value": "Cycle 5 and Beyond",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "D1"
+            "value": "D1",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -3392,19 +3588,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Post-Treatment Phase"
+            "value": "Post-Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle / visit",
-            "value": "EOT"
+            "value": "EOT",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "30 (±7) days after last IMP admin"
+            "value": "30 (±7) days after last IMP admin",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [
@@ -3426,19 +3625,22 @@
             "level": 1,
             "property_type": "epoch",
             "property_name": "Study phase",
-            "value": "Post-Treatment Phase"
+            "value": "Post-Treatment Phase",
+            "source_property_id": "prop-001"
           },
           {
             "level": 2,
             "property_type": "cycle",
             "property_name": "Cycle / visit",
-            "value": "Follow-up"
+            "value": "Follow-up",
+            "source_property_id": "prop-002"
           },
           {
             "level": 3,
             "property_type": "study_day",
             "property_name": "Day / timing",
-            "value": "60 (±7) days after last IMP admin"
+            "value": "60 (±7) days after last IMP admin",
+            "source_property_id": "prop-003"
           }
         ],
         "source_columns": [

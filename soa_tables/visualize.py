@@ -1076,10 +1076,8 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
                         'property_type': prop_type
                     }
         
-        # Sort: hierarchical (int keys) first, qualifiers (str keys) after
-        hier_keys = sorted([k for k in props_from_cols if isinstance(k, int)])
-        qual_keys = sorted([k for k in props_from_cols if isinstance(k, str)])
-        props = [props_from_cols[k] for k in hier_keys + qual_keys]
+        # As printed: the order the rows first appear in the columns (B9)
+        props = list(props_from_cols.values())
     else:
         props = data.get('property_hierarchy', [])
     
@@ -1161,9 +1159,15 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
     hierarchical_props = [p for p in props if p.get('hierarchical_level') is not None]
     qualifier_props = [p for p in props if p.get('hierarchical_level') is None]
     
+    # Each property's header rows are kept per property and written in props order,
+    # so rows without level stay where they are printed (B9)
+    base = len(rows)
+    chunks = {}
+
     # Render hierarchical properties
     col_mark_level = hierarchical_props[0].get('hierarchical_level') if hierarchical_props else None
     for prop in hierarchical_props:
+        at = len(rows)
         level = prop.get('hierarchical_level')
         bg = get_level_color(level)
         text_color = get_level_text_color(level)
@@ -1183,9 +1187,11 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
             cmarks = note_marks(notes['cols'].get(col['xcol_id'], []), notes) if level == col_mark_level else ''
             rows.append(f'<td class="{border_class(i).strip()}" style="background: {bg}; color: {text_color}; text-align: center; font-size: 9px;">{esc(value)}{cmarks}</td>')
         rows.append('</tr>')
+        chunks[id(prop)] = rows[at:]
     
     # Render qualifier properties with neutral styling
     for prop in qualifier_props:
+        at = len(rows)
         prop_name = prop.get('property_name', '')
         prop_type = prop.get('property_type', '')
         bg = COLORS['qualifier_bg']
@@ -1203,6 +1209,8 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
                     break
             rows.append(f'<td class="{border_class(i).strip()}" style="background: {bg}; color: {text_color}; text-align: center; font-size: 9px;">{esc(value)}</td>')
         rows.append('</tr>')
+        chunks[id(prop)] = rows[at:]
+    rows[base:] = [r for prop in props for r in chunks[id(prop)]]
     
     # Get table numbers that contribute columns to this segment
     segment_tables = {sc.get('table_num') for col in columns

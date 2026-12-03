@@ -164,6 +164,35 @@ def test_within_column_to_a_source_column_fails(shapes):
     assert found == {(ST.withinColumn, SH.ClassConstraintComponent)}
 
 
+PROPERTY_VALUE = {
+    "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; st:inTable :t01 .\n'
+             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Screening" ; st:segment "main" ;'
+             ' st:member :t01-c004 ; st:propertyValue :u-t01-c004-r003 .'),
+    "prow": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; st:inTable :t01 ;'
+             ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'),
+    "pv": (':u-t01-c004-r003 a st:ColumnPropertyValue ; st:position 1 ; st:level 1 ; st:propertyType "epoch" ;'
+           ' st:propertyName "Epoch" ; st:value "Screening" ; st:propertyRow :t01-r003 .'),
+}
+
+
+def test_column_property_value_conforms(shapes):
+    assert validate(shapes, graph(**PROPERTY_VALUE)) == (True, set())
+
+
+def test_column_property_value_without_property_row_fails(shapes):
+    broken = {**PROPERTY_VALUE, "pv": PROPERTY_VALUE["pv"].replace(" ; st:propertyRow :t01-r003", "")}
+    conforms, found = validate(shapes, graph(**broken))
+    assert not conforms
+    assert found == {(ST.propertyRow, SH.MinCountConstraintComponent)}
+
+
+def test_column_property_value_row_is_a_property_row(shapes):
+    broken = {**PROPERTY_VALUE, "pv": PROPERTY_VALUE["pv"].replace("st:propertyRow :t01-r003", "st:propertyRow :t01-r001")}
+    conforms, found = validate(shapes, graph(**broken))
+    assert not conforms
+    assert found == {(ST.propertyRow, SH.ClassConstraintComponent)}
+
+
 BROKEN = {
     "op not in list": (
         {"decision": ':decision-ccorr-001 a st:Decision ; st:op "drop" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .'},

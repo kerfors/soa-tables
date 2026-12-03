@@ -84,12 +84,19 @@ without suffix is the anchor table's own property id; one with suffix `-t{n}` na
 
 ## Parts of an item
 
-Values that only exist inside one item are numbered by their position in it, from 1, two digits:
+Values that only exist inside one item are named by the printed row they sit in, or numbered by their position
+in the item, from 1, two digits:
 
 | Element | localId | From |
 |---|---|---|
-| Column property value | `u-t01-c005-v01` | position in the unified column's property values, in consolidation's order (by level, then rows without level as printed) |
+| Column property value | `u-t01-c005-r002` | printed `row_position` of the property row the value sits in, in the column's anchor table (`source_property_id`, consolidated 1.9); minting stops if the column's own table is not its anchor |
 | Document reference | `u-t01-n-a-d01` | position in the unified annotation's document references |
+
+Changed 2026-11-27 (B9): a column property value was `u-t01-c005-v01`, its position in consolidation's order (by
+level, then rows without level). That order is a display choice and changed when header rows went to print order, so
+the id now names the printed row instead and no display order can move it. Every property-value IRI changed once; the
+producer segment stays `soa-tables-v1` (a minting rule changed before the repositories were announced, not a
+re-extraction).
 
 ## Review items
 

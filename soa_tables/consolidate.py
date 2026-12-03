@@ -99,17 +99,22 @@ def find_best_match(name: str, candidates: list, threshold: float = 0.5):
     return best, best_score
 
 
+def properties_in_print_order(table: dict) -> List[dict]:
+    """A table's property rows as printed (B9). Level governs the hierarchy only, not
+    the order. Levelled rows must be printed in level order; a table where they are
+    not stops consolidation (no re-sort)."""
+    props = sorted(table.get('schedule_properties', []), key=lambda p: p['row_position'])
+    levels = [p['hierarchical_level'] for p in props if p.get('hierarchical_level') is not None]
+    if levels != sorted(levels):
+        tnum = table.get('table_metadata', {}).get('table_number')
+        raise ValueError(f"Table {tnum}: levelled header rows are not printed in level order "
+                         f"(levels as printed: {levels}) (B9)")
+    return props
+
+
 def extract_property_hierarchy(table: dict) -> List[dict]:
-    """Extract property hierarchy from a resolved table."""
-    props = table.get('schedule_properties', [])
-    # Sort: hierarchical first (by level), then qualifiers (level=None) as printed
-    def sort_key(p):
-        level = p.get('hierarchical_level')
-        if level is not None:
-            return (0, level, '')  # Hierarchical first, sorted by level
-        return (1, p['row_position'], '')  # Qualifiers after, in print order (item 30)
-    
-    sorted_props = sorted(props, key=sort_key)
+    """Extract property hierarchy from a resolved table, as printed (B9)."""
+    sorted_props = properties_in_print_order(table)
     return [
         {
             'hierarchical_level': p.get('hierarchical_level'),  # Preserve None
@@ -528,6 +533,9 @@ class PropertyInfo:
     # (table_num, row_position) in the lowest-numbered table that prints the row;
     # orders qualifiers in the unified hierarchy (item 30). Not written to the output.
     print_order: Tuple[int, int] = (0, 0)
+    # For a row without level: the level of the levelled row printed before it in
+    # that table, 0 when none is (B9). Places it in the unified hierarchy. Not written.
+    after_level: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -553,7 +561,9 @@ class ColumnPropertyValue:
             'level': self.hierarchical_level,
             'property_type': self.property_type,
             'property_name': self.property_name,
-            'value': self.value
+            'value': self.value,
+            # The column's own table's property row this value sits in (from 1.9, B9)
+            'source_property_id': self.property_id
         }
 
 
@@ -650,6 +660,10 @@ class ColumnConsolidator:
                     # "Fasting Visit" and "Telephone Visit")
                     prop_key = f"q_{info['property_type']}_{info['property_name']}"
                 
+                order = (table_num, info['row_position'])
+                after = max((q['hierarchical_level'] for q in prop_lookup.values()
+                             if q['hierarchical_level'] is not None
+                             and q['row_position'] < info['row_position']), default=0)
                 if prop_key not in self.property_info:
                     self.property_info[prop_key] = PropertyInfo(
                         property_id=self._unified_property_id(prop_id, table_num),
@@ -657,19 +671,17 @@ class ColumnConsolidator:
                         property_name=info['property_name'],
                         hierarchical_level=level,
                         property_comment=info['property_comment'],
-                        print_order=(table_num, info['row_position'])
+                        print_order=order,
+                        after_level=after
                     )
                 else:
                     known = self.property_info[prop_key]
-                    known.print_order = min(known.print_order,
-                                            (table_num, info['row_position']))
+                    if order < known.print_order:
+                        known.print_order = order
+                        known.after_level = after
 
-        # Sort: hierarchical by level, then qualifiers as printed (item 30)
-        def sort_key(x):
-            if x.hierarchical_level is not None:
-                return (0, x.hierarchical_level)
-            return (1, prop_lookup[x.property_id]['row_position'])
-        result.sort(key=sort_key)
+        # As printed (B9)
+        result.sort(key=lambda x: prop_lookup[x.property_id]['row_position'])
         return result
 
     def process_tables(self, tables: Dict[int, dict], 
@@ -807,17 +819,24 @@ class ColumnConsolidator:
         return dict(by_segment)
 
     def get_property_hierarchy(self) -> List[PropertyInfo]:
-        """Get unified property hierarchy (hierarchical first, then qualifiers)."""
+        """Get unified property hierarchy: levelled rows by level, each row without
+        level directly after the levelled row printed before it in the lowest-numbered
+        table that has it (B9); rows placed after the same level, as printed there."""
         # Separate hierarchical (int keys) from qualifiers (str keys)
         hierarchical = [(k, v) for k, v in self.property_info.items() if isinstance(k, int)]
         qualifiers = [(k, v) for k, v in self.property_info.items() if isinstance(k, str)]
-        
-        # Sort hierarchical by level, qualifiers as printed in the lowest-numbered
-        # table that has the row (item 30)
         hierarchical.sort(key=lambda x: x[0])
         qualifiers.sort(key=lambda x: x[1].print_order)
-        
-        return [v for _, v in hierarchical] + [v for _, v in qualifiers]
+
+        result = [v for _, v in qualifiers if v.after_level == 0]
+        for level, info in hierarchical:
+            result.append(info)
+            result.extend(v for _, v in qualifiers if v.after_level == level)
+        if len(result) != len(self.property_info):
+            placed = {id(v) for v in result}
+            lost = [v.property_id for _, v in qualifiers if id(v) not in placed]
+            raise ValueError(f"Rows without level after a level no unified row has: {lost} (B9)")
+        return result
 
 
 # =============================================================================
@@ -1735,7 +1754,7 @@ def consolidate_tables(protocol_id: str, resolved_files: List[Path],
     # Build output
     return {
         "schema_name": "soa-tables-consolidated",
-        "schema_version": "1.8",
+        "schema_version": "1.9",
         "protocol_id": protocol_id,
         "consolidation_metadata": {
             "consolidated_at": datetime.now(timezone.utc).isoformat(),

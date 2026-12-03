@@ -55,7 +55,7 @@ st:UnifiedProperty a rdfs:Class ; rdfs:label "Unified property" ;
 st:UnifiedColumn a rdfs:Class ; rdfs:label "Unified column" ;
     rdfs:comment "A cross-table column. Local id u- + its member column in the lowest table." .
 st:ColumnPropertyValue a rdfs:Class ; rdfs:label "Column property value" ;
-    rdfs:comment "One value in a unified column's header, by position in consolidation's order. Local id u-t01-c005-v01." .
+    rdfs:comment "One value in a unified column's header. Local id u-t01-c005-r002: the unified column and the printed row of its property row in the column's anchor table (B9); st:position is its place in the header as printed." .
 st:ConsolidatedCell a rdfs:Class ; rdfs:label "Consolidated cell" ;
     rdfs:comment "A cell of the consolidated schedule. Local id m-{activity anchor}-{column anchor}." .
 st:UnifiedAnnotation a rdfs:Class ; rdfs:label "Unified annotation" ;
@@ -126,6 +126,7 @@ st:segment           a rdf:Property ; rdfs:label "segment" .
 st:populationTrack   a rdf:Property ; rdfs:label "population track" .
 st:propertyValue     a rdf:Property ; rdfs:label "property value" .
 st:position          a rdf:Property ; rdfs:label "position" ; rdfs:comment "Position within the item that holds it, from 1." .
+st:propertyRow       a rdf:Property ; rdfs:label "property row" ; rdfs:comment "The source property row, in the column's anchor table, that a column property value sits in." .
 
 # consolidated cells
 st:activity          a rdf:Property ; rdfs:label "activity" .
@@ -307,7 +308,8 @@ st:ColumnPropertyValueShape a sh:NodeShape ;
         [ sh:path st:propertyType ; sh:minCount 1 ; sh:maxCount 1 ;
           sh:in ( "epoch" "period" "cycle" "visit" "study_day" "week" "timepoint" "window" "modality" "condition" "visit_attribute" "other" ) ] ,
         [ sh:path st:propertyName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path st:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path st:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path st:propertyRow ; sh:class st:SourcePropertyRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 st:ConsolidatedCellShape a sh:NodeShape ;
     sh:targetClass st:ConsolidatedCell ;
