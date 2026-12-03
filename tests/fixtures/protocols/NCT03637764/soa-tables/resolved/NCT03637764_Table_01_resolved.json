@@ -1,8 +1,8 @@
 {
   "schema_name": "soa-table-resolved",
-  "schema_version": "1.3",
+  "schema_version": "1.4",
   "resolution_metadata": {
-    "resolved_at": "2026-10-03T15:50:48.229422+00:00",
+    "resolved_at": "2026-12-03T19:18:45.425147+00:00",
     "resolver": "soa_tables.resolve v1.0",
     "source_extraction": {
       "schema_name": "soa-table-extraction",

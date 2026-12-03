@@ -66,7 +66,7 @@ def test_resolved_fixture_carries_the_references_and_validates():
     for protocol in ("NCT03637764", "NCT04677179"):
         for f in _resolved(protocol):
             table = json.loads(f.read_text())
-            assert table["schema_version"] == "1.3"
+            assert table["schema_version"] == "1.4"
             jsonschema.validate(table, schema)
             for annot in table["annotations"]:
                 assert annot.get("document_references", []) == find_document_references(annot["annotation_text"])

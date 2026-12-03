@@ -92,7 +92,8 @@ def test_a_page_shows_the_reason_in_place_of_the_empty_text():
 # What Layer 1 writes for a marker without protocol text (PDF_TO_JSON_PROMPT §6) and what
 # a reviewer note starts with; typed placeholders carry none of it in annotation_text.
 UNTYPED = re.compile(r"^(?:Definition |Footnote )?not printed in the (?:extracted )?source|^Reviewer note"
-                     r"|Probable equivalent|not source content", re.I)
+                     r"|Probable equivalent|not source content"
+                     r"|^\[(?:entire )?(?:footnote )?(?:text )?redacted in source\]$", re.I)
 CONSOLIDATED = sorted(config.COLLECTIONS_ROOT.glob("*/protocols/*/soa-tables/consolidated/*_consolidated.json"))
 
 

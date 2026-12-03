@@ -664,10 +664,16 @@ def validate_extraction(data: dict) -> ValidationResult:
 # Cell Value Classification
 # =============================================================================
 
+# What Layer 1 writes for a cell wholly covered by a redaction box (prompt §6).
+REDACTED_CELL_VALUE = "[redacted in source]"
+
+
 def classify_cell_value(value: str) -> str:
     """Classify the type of cell value."""
     if not value or not value.strip():
         return "empty"
+    if value.strip() == REDACTED_CELL_VALUE:
+        return "redacted"
     v = value.strip().upper()
     if v in ["X", "✓", "✔", "•", "◆"]:
         return "marker"
@@ -899,7 +905,7 @@ def resolve_extraction(extraction: dict, input_filename: str) -> dict:
     
     return {
         "schema_name": "soa-table-resolved",
-        "schema_version": "1.3",
+        "schema_version": "1.4",
         "resolution_metadata": resolution_metadata,
         "extraction_metadata": extraction.get("extraction_metadata", {}),
         "table_metadata": resolved_table_meta,
