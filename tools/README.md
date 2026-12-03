@@ -11,6 +11,7 @@ guess where guessing would be silent.
 |---|---|
 | `page_map.py` | derives the PDF-page → document-page map per study; **refuses to guess** where the excerpt has extra pages; `--study` limits it to named studies |
 | `gate.py` | per-table promotion gate: schema, private-use characters, orphans, marker agreement, containment, typing, page coverage, merged ranges, baseline deltas, marker bindings, review items vs report, provenance, quote fidelity; `--partial` when only some tables of a study are staged |
+| `calib_tree.py` | builds the calibration tree for `gate.py` from the published corpus: per table the `.verified.json` where a sidecar produced one, the raw extraction otherwise, plus the study's reports (B51) |
 | `dryrun.py` | the two gate steps that need the corpus rather than the staging area — row audit, and the deterministic layers — in a throwaway scratch collection |
 | `promote_dryrun.py` | rehearses the whole promotion (install, retire/keep sidecars, rebuild, regenerate the published index pages) so it can be checked before anything real is touched |
 | `audit_blinding.py` | reads the subagent transcripts and reports tool calls that reached outside the blind tree, or into memory, Project knowledge or past chats |
@@ -45,15 +46,25 @@ footers were measured running one lower than the document page in one protocol a
 another, with a protocol number instead of a page number in a third.
 
 **4. Calibrate every check against the ACCEPTED corpus before trusting it — and then run a negative
-control.** Copy the signed-off extractions into a `calib/` tree, point `gate.py` at it and require
+control.** Build a `calib/` tree with `calib_tree.py`, point `gate.py` at it and require
 **0 FAIL**: anything that fails there would fail a *perfect* re-extraction. Four checks were
 miscalibrated on first write and each was caught this way. But calibration only proves a check does
 not false-positive. Whether it fires at all needs the opposite test — point it at output you know
 is broken. A binding check written for a specific collapse passed silently *on that very collapse*
 because it read its expected value off the wrong object; only the negative control found it.
 Two caveats since prompt 3.9.0: check 14 FAILs on every table extracted under an older prompt
-version, and check 12 takes its binding baseline from CALIB's raw files — give it the published
-`.verified.json` copies renamed `*_extraction.json`, or tables fixed by sidecar FAIL.
+version, and quote fidelity needs `SOA_TABLES_BLIND` with the PDFs.
+
+**The calibration tree** (B51). `python tools/calib_tree.py calib usdm_data` writes `calib/<STUDY>/`
+with each table's accepted state — the `.verified.json` where a corrections sidecar produced one,
+the raw extraction otherwise, under the raw name — and the study's `*_extraction_log.md` /
+`*_notes.md` for check 13 and quote fidelity. Point both `SOA_TABLES_STAGING` and
+`SOA_TABLES_CALIB` at it. Raw files alone are not the accepted corpus: sidecars never change them,
+so a check calibrated on raw files re-reports defects the sidecars have fixed (the B46 d run
+re-found NCT03637764 T1 rows 28–30). The tree is a copy: rebuild it before every run. Calibrate one
+collection at a time, with that collection's `SOA_TABLES_BASELINE`. Two effects to expect: check 7
+shows the sidecar effect as deltas on corrected tables (the baseline is raw, like staging), and
+without the PDFs a quote the log took from text a correction has since changed shows as unverified.
 
 **5. Rehearse the promotion in a scratch collection** with `promote_dryrun.py`, then compare the
 real rebuild against the rehearsal by timestamp-scrubbed corpus hash. Identical hashes are what let

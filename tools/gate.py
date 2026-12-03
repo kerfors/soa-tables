@@ -553,8 +553,9 @@ def main():
     studies = [a for a in argv if a != "--partial"] or sorted(p.name for p in STAGING.iterdir() if p.is_dir())
 
     # Check 12's binding baseline is re-derived from CALIB when present, overriding the baseline
-    # JSON's `bind`. Use the published .verified.json copies renamed *_extraction.json: sidecars do
-    # not change the raw files (inventory item 25m). Absent CALIB, the baseline JSON's `bind` is used.
+    # JSON's `bind`. Build CALIB with tools/calib_tree.py (B51): it takes the .verified.json where
+    # present, since sidecars do not change the raw files (inventory item 25m). Absent CALIB, the
+    # baseline JSON's `bind` is used.
     calib = Path(os.environ.get("SOA_TABLES_CALIB", "calib"))
     if calib.is_dir():
         n_derived = 0

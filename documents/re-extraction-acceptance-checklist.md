@@ -362,7 +362,7 @@ INFO, not FAIL; a missing `model` still FAILs. Leave it unset on acceptance runs
    the range carries the same value and range.
 10. **`track_label` only on `track` tables** (and a CHECK when it runs to more than 4 words).
 12. **Bindings did not vanish** — distinct markers on rows vs the baseline `bind` (re-derived from
-    `SOA2USDM_CALIB` when set — use the published `.verified.json` copies, inventory item 25m);
+    `SOA_TABLES_CALIB` when set — build it with `tools/calib_tree.py`, inventory item 25m, B51);
     FAIL when they collapse while the rows are still there.
 13. **`review_items` agree one-to-one** with the `## Decisions needed (N)` blocks of all the
     study's reports.
