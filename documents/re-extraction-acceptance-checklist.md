@@ -287,8 +287,13 @@ report. Three kinds:
 - **source defects** — problems in the protocol itself, with what the extraction did about them.
   They must still be flagged, never repaired (§5.3).
 
-Every `evidence_quote` is a verbatim substring of its report; `tools/verify_mined.py` checks this
-mechanically (758 of 758 on 2026-09-26). Every other field paraphrases the report, except
+Every `evidence_quote` is a verbatim substring of its report, after collapsing whitespace: 758 of
+758 on 2026-09-26 and again on 2026-12-03 (B38). The reports are the sweep-1 (v3.7.x) uncertainty
+reports at kerfors/soa2usdm-collections `2c6d07c`,
+`collections/usdm_data/protocols/<study>/SoA2USDM/extracted/<study>_uncertainty_report.md`;
+`mined_from` in the JSON records this. soa-tables-collections never held them, so the file is a
+dated record and `tools/verify_mined.py` was retired (B38). To repeat the check by hand:
+`git -C soa2usdm-collections show 2c6d07c:<path>`. Every other field paraphrases the report, except
 `how_to_check`. The mechanically testable invariants (126: counts, table types, page ranges, file
 counts) were run against the accepted corpus and all hold; a sample of the prose checks was
 verified by hand.

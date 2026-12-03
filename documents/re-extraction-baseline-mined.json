@@ -2,7 +2,12 @@
  "collection": "usdm_data",
  "mined_from": {
   "reports": 22,
-  "collections_extractions_last_changed": "2c6d07c"
+  "collections_extractions_last_changed": "2c6d07c",
+  "repo": "kerfors/soa2usdm-collections",
+  "commit": "2c6d07c054b026f7545776f26d10c2a1021d3e95",
+  "report_path": "collections/usdm_data/protocols/<study>/SoA2USDM/extracted/<study>_uncertainty_report.md",
+  "report_renamed": "<study>_extraction_log.md since soa-tables B20; the report field of each study uses the new name",
+  "verified": "758 of 758 evidence_quote verbatim in the report at that commit, after collapsing whitespace: 2026-09-26 (tools/verify_mined.py) and 2026-12-03 (git show, soa-tables B38)"
  },
  "method": "One agent per study read only that study's uncertainty report and wrote claims in three kinds. Every evidence_quote is a verbatim substring of the report (checked by exact match after collapsing whitespace); every other field paraphrases the report, except how_to_check, which states a mechanical test on the extraction JSON. Claims describe what the accepted (v3.7.x) extraction established; they are review aids, not machine baseline.",
  "counts": {
