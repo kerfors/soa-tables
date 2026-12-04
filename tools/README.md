@@ -10,7 +10,7 @@ guess where guessing would be silent.
 | script | what it does |
 |---|---|
 | `page_map.py` | derives the PDF-page → document-page map per study; **refuses to guess** where the excerpt has extra pages; `--study` limits it to named studies |
-| `gate.py` | per-table promotion gate: schema, private-use characters, orphans, marker agreement, containment, typing, page coverage, merged ranges, baseline deltas, marker bindings, review items vs report, provenance, quote fidelity; `--partial` when only some tables of a study are staged |
+| `gate.py` | per-table promotion gate: schema, private-use characters, orphans, marker agreement, containment, typing, page coverage, page breaks, merged ranges, baseline deltas, marker bindings, review items vs report, provenance, quote fidelity; `--partial` when only some tables of a study are staged |
 | `calib_tree.py` | builds the calibration tree for `gate.py` from the published corpus: per table the `.verified.json` where a sidecar produced one, the raw extraction otherwise, plus the study's reports (B51) |
 | `dryrun.py` | the two gate steps that need the corpus rather than the staging area — row audit, and the deterministic layers — in a throwaway scratch collection |
 | `promote_dryrun.py` | rehearses the whole promotion (install, retire/keep sidecars, rebuild, regenerate the published index pages) so it can be checked before anything real is touched; the retire/keep lists come from a plan JSON per sweep (B28) |

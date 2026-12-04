@@ -1,6 +1,6 @@
 # SoA Table Extraction: PDF → JSON (single-pass, non-interactive)
 
-> Prompt version 3.9.8 | Schema: soa-table-extraction v1.3
+> Prompt version 3.9.9 | Schema: soa-table-extraction v1.3
 > Supersedes the two-conversation PDF→Excel (v2.8) + Excel→JSON (v2.4) flow for non-interactive runs.
 
 Extract the SoA table(s) from the attached protocol directly to `soa-table-extraction` JSON — one file per table. Run start to finish without stopping for confirmation. Surface every judgement call in the **extraction log** at the end instead of asking mid-run.
@@ -38,7 +38,7 @@ For a table WITH a text layer, do not eyeball the grid — re-derive the mark ma
 - **Fix column x-centres from the header** day/visit/week labels — one centre per data column. The header anchors the grid; body marks do not define columns.
 - **Bin each mark token to the nearest column centre.** Match marks with `^[Xx][*a-zA-Z0-9]?$` — a footnoted mark tokenises as `X*` / `Xa`, and an `== 'X'` filter silently drops it.
 - **Resolve merged spans from per-row rule-line geometry:** a missing internal vertical boundary between two adjacent column centres means the cell is merged across them — distribute the mark across every covered column (§5), never onto the one the glyph happens to sit under.
-- **De-duplicate repeated rows before counting:** header and `schedule_property` rows (e.g. Fasting / Telephone-visit bands) reprint on every continuation page; count each activity and each mark once.
+- **De-duplicate repeated rows before counting:** header and `schedule_property` rows (e.g. Fasting / Telephone-visit bands) reprint on every continuation page; count each activity and each mark once. Where a reprinted header value differs from its first printing (a visit window printed ±3, reprinted ±5), keep the first-printed value and raise the difference in Decisions needed.
 - Diff the bbox matrix against your visual read cell-for-cell and report any disagreement in the extraction log (§7).
 
 ### 1c. Glyph-spread text layers — reconstruct words before transcribing

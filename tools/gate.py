@@ -266,6 +266,31 @@ def check_table(path, schema, base):
                 f.append(("6 coverage", "WARN",
                           f"doc page(s) {empty} contributed no activity rows — report must say why"))
 
+    # 6b — a row split by a page break (B29, inv 17a). The first activity read from a later page is
+    # mark-free, is not a group row (the next row is not deeper), and sits at the level of the last
+    # row of the previous page, which has marks: most likely the rest of that row's label cell, its
+    # marks printed on the previous page only (NCT04573309 T1 'PD: …' under 'Blood sampling for PK').
+    # A label-text test does not work: 'PD:' reads as a fresh label. Calibrated 2026-12-03 on the
+    # published corpus (verified files where present): 1 hit in 153 page tops, that case.
+    if isinstance(ps, int) and isinstance(pe, int):
+        acts = sorted((a for a in data.get("activities", []) if isinstance(a.get("row_position"), int)),
+                      key=lambda a: a["row_position"])
+        marked = {e.get("row_position") for e in data.get("activity_schedule", [])
+                  if (e.get("cell_value") or "").strip()}
+        level = lambda a: (a.get("activity_name_source") or {}).get("indentation_level") or 0
+        for p in range(ps + 1, pe + 1):
+            i = next((k for k, a in enumerate(acts) if a.get("source_page") == p), None)
+            if not i:  # no row read from this page, or it is the table's first row
+                continue
+            a, prev = acts[i], acts[i - 1]
+            nxt = acts[i + 1] if i + 1 < len(acts) else None
+            if (a["row_position"] not in marked and prev["row_position"] in marked
+                    and level(a) == level(prev) and not (nxt and level(nxt) > level(a))):
+                f.append(("6b page break", "CHECK",
+                          f"row {a['row_position']} {a.get('activity_name', '')[:60]!r} opens doc page {p} "
+                          f"mark-free under row {prev['row_position']} {prev.get('activity_name', '')[:40]!r} "
+                          f"(marked, same level) — a label cell split by the page break? Verify against the page"))
+
     # 9 — a merged mark is distributed consistently. activity_schedule has no is_merged_cell (the
     # schema defines it only on schedule_grid), so the first version of this check read a field
     # that is never there and could not fire. What activity_schedule does carry is source_range

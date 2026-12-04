@@ -360,6 +360,9 @@ INFO, not FAIL; a missing `model` still FAILs. Leave it unset on acceptance runs
    (§5 makes it a `source_note` with no schedule entries; B46 d). CHECK.
 6. **Page coverage** — every page in `page_start..page_end` contributed activity rows, or the
    report says why not.
+   **6b** — the first row read from a later page is mark-free, not a group row, and at the level of
+   the marked last row of the previous page: a label cell split by the page break (B29). CHECK;
+   verify against the page.
 7. **Counts vs §2** — the delta table `gate.py` prints for every staged table; every delta
    bucketed (§2.1 / regression / new finding). A baseline table missing from staging FAILS,
    unless `--partial` (tables added to an accepted study: reported 'not staged').
