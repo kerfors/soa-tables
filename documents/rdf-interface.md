@@ -148,4 +148,5 @@ Tests (need `rdflib`, a runtime dependency, and `pyshacl` from the `test` extra;
   only (P10). Per collection: a folder without a consolidated file has an
   `excluded_reason` (P8). Plus failure tests for a missing file of record, a field on no list and bad commits.
 
-Per-protocol TriG files are not published yet; they will live beside the other outputs in the collections repository.
+Per-protocol TriG files are published in the collections repository beside the other outputs:
+`collections/{collection}/protocols/{protocol}/soa-tables/rdf/{protocol}_facts.trig`.

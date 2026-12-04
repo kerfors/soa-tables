@@ -26,14 +26,16 @@ IRIs are therefore minted from what is printed and where, by code, never by the 
 | Transcription | `{M}/soa-tables-v{k}` |
 | Study | `{B}study/{studyKey}` |
 
-- `{B}` is the base: `https://w3id.org/people/kerfors/soa-tables/`; until that is registered,
-  `https://kerfors.github.io/soa-tables/id/`. Terms (classes, properties) live under the same base.
+- `{B}` is the base: `https://kerfors.github.io/soa-tables/id/`, permanent (decided 2026-12-04, B33; w3id is not
+  pursued). The SoA-specific terms (`st:`) live under `{B}terms/`; provenance and document structure use standard
+  terms (`rdf-interface.md`, Vocabularies).
 - `{hex}` is the SHA-256 of the protocol's file of record, all 64 characters, lowercase: the file as published,
   not a personal or annotated copy. `{M}` is that file's IRI.
 - Nothing under `{M}` changes, because the bytes cannot. A new protocol version is a new file and a new `{M}`.
   "Same document, another version" is said in the register, not in an IRI.
 - `{n}` is the physical page in the file, from 1.
-- `{studyKey}` is the NCT id; for a study without one, the collection key (for example `CDISC_Pilot`).
+- `{studyKey}` is the NCT id; for a study without one, the collection key (for example `CDISC_Pilot`). In the RDF
+  it is the Study's `dct:identifier`.
 - `soa-tables-v{k}` is the producer segment. `k` starts at 1 and changes only on a deliberate re-transcription
   (see below).
 - The transcription itself is `{M}/soa-tables-v{k}`: one transcription of one file. In RDF it names the graph that

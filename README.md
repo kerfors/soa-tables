@@ -26,7 +26,7 @@ The core processing logic lives in the `soa_tables/` package; a batch notebook (
 
 See [`documents/soa-tables-schema-architecture.md`](documents/soa-tables-schema-architecture.md) for the full design rationale and [`documents/background-and-challenges.md`](documents/background-and-challenges.md) for project history and the key extraction challenges that shaped this architecture.
 
-The consolidated SoA has two interfaces: HTML pages for people, and RDF for programs — one TriG file per protocol, the same facts as the consolidated JSON with IRIs minted from the file of record ([`documents/identity.md`](documents/identity.md)). See [`documents/rdf-interface.md`](documents/rdf-interface.md); the fact model is [`schemas/rdf/soa-tables-facts.shacl.ttl`](schemas/rdf/soa-tables-facts.shacl.ttl).
+The consolidated SoA has two interfaces: HTML pages for people, and RDF for programs — one TriG file per protocol, the same facts as the consolidated JSON with IRIs minted from the file of record ([`documents/identity.md`](documents/identity.md)). Provenance and document structure use standard vocabularies (PROV-O, Dublin Core terms, FaBiO, DoCO); the SoA-specific terms are `st:`. See [`documents/rdf-interface.md`](documents/rdf-interface.md); the fact model is [`schemas/rdf/soa-tables-facts.shacl.ttl`](schemas/rdf/soa-tables-facts.shacl.ttl).
 
 ## Repositories
 
@@ -115,7 +115,7 @@ soa-tables/
 │   ├── test_document_references.py  # document_references on annotations
 │   ├── test_placeholders.py         # Placeholder annotations: schemas, consolidation, pages
 │   ├── test_identity.py             # Minting: deterministic, no collisions
-│   ├── test_rdf.py                  # RDF: round trip, shapes, identical builds, pages, matches
+│   ├── test_rdf.py                  # RDF: round trip, shapes, identical builds, pages, matches, vocabularies
 │   ├── test_shacl_shapes.py         # The shapes file, valid and broken graphs
 │   └── fixtures/                    # Golden protocols (JSON only), negative controls, pages — tests run standalone
 │
