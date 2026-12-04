@@ -120,6 +120,10 @@ stays for one release marked `owl:deprecated true` with `dct:isReplacedBy` its s
 graph tells which shapes file it was built against. A changed term carries a `skos:changeNote` saying when, in which
 item, and what changed, so the current vocabulary shows its own history (B56).
 
+- 2026-12-04, B49: added `st:coversColumn` (UnifiedColumn → UnifiedColumn: a combined column stands for main
+  columns; ConsolidatedCell → UnifiedColumn: the main columns a cell of such a column applies to, stated or, for 'X',
+  by rule) and two concepts of st:DecisionOp, `covers` and `cell_covers`; `st:decisionSource` may be a SourceCell
+  and `st:decisionTarget` a ConsolidatedCell. Additive.
 - 2026-12-04, B54: SKOS concept schemes. The objects of the 11 closed-list properties (table above) change from plain
   strings to concept IRIs; the properties stay. Done in place, before any release and before anything read the values.
 - 2026-12-04, B33: standard vocabularies. Retired, before anything read them: `st:inFile`, `st:inTable` (now

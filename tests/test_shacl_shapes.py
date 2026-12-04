@@ -173,6 +173,35 @@ def test_within_conforms(shapes):
     assert validate(shapes, graph(**WITHIN)) == (True, set())
 
 
+COVERS = {
+    "t02": ':t02 a st:SourceTable ; st:tableNumber 2 ; st:tableType st:TableType-main_soa ; st:firstPage :p3 ; st:lastPage :p3 .',
+    "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; dct:isPartOf :t01 .\n'
+             ':t01-c005 a st:SourceColumn ; st:columnPosition 5 ; dct:isPartOf :t01 .\n'
+             ':t02-c002 a st:SourceColumn ; st:columnPosition 2 ; dct:isPartOf :t02 .\n'
+             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "M2" ; st:segment st:Segment-main ; prov:wasDerivedFrom :t01-c004 .\n'
+             ':u-t01-c005 a st:UnifiedColumn ; st:compositeLabel "M3" ; st:segment st:Segment-main ; prov:wasDerivedFrom :t01-c005 .\n'
+             ':u-t02-c002 a st:UnifiedColumn ; st:compositeLabel "M2, M3" ; st:segment st:Segment-main ;'
+             ' prov:wasDerivedFrom :t02-c002 ; st:coversColumn :u-t01-c004 , :u-t01-c005 .'),
+    "cells": (':t02-r001-c002 a st:SourceCell ; st:row :t02-r001 ; st:column :t02-c002 ; st:value "M2 only" .\n'
+              ':u-t01-r001-c002 a st:ConsolidatedCell ; st:activity :u-t01-r001 ; st:column :u-t02-c002 ; st:value "M2 only" ;'
+              ' prov:wasDerivedFrom :t02-r001-c002 ; st:coversColumn :u-t01-c004 .'),
+    "decision2": (':decision-ccorr-002 a st:Decision ; st:op st:DecisionOp-covers ; st:decisionSource :t02-c002 ; st:decisionTarget :u-t01-c004 .\n'
+                  ':decision-ccorr-003 a st:Decision ; st:op st:DecisionOp-cell_covers ; st:decisionSource :t02-r001-c002 ;'
+                  ' st:decisionTarget :u-t01-r001-c002 .'),
+}
+
+
+def test_covers_conforms(shapes):
+    assert validate(shapes, graph(**COVERS)) == (True, set())
+
+
+def test_cell_covers_column_to_a_source_column_fails(shapes):
+    broken = {**COVERS, "cells": COVERS["cells"].replace("st:coversColumn :u-t01-c004 .", "st:coversColumn :t01-c004 .")}
+    conforms, found = validate(shapes, graph(**broken))
+    assert not conforms
+    assert found == {(ST.coversColumn, SH.ClassConstraintComponent)}
+
+
 def test_within_column_to_a_source_column_fails(shapes):
     broken = {**WITHIN, "cols": WITHIN["cols"].replace("st:withinColumn :u-t01-c004", "st:withinColumn :t01-c004")}
     conforms, found = validate(shapes, graph(**broken))

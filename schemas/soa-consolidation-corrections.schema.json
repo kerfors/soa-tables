@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://kerfors.github.io/soa-tables/schemas/soa-consolidation-corrections.json",
   "title": "SoA Consolidation Corrections Schema",
-  "description": "Human decisions on a protocol's cross-table activity matches, and on which main column a subsidiary column sits within. One file per protocol, next to the consolidated file; consolidation reads it before matching. Entries name source rows (table_number + activity_id, with activity_name as a check) or source columns (table_number + column_position, with composite_label as a check), never unified ids, which are not stable across input changes. The Layer 3 analogue of soa-table-corrections.",
+  "description": "Human decisions on a protocol's cross-table activity matches, on which main column a subsidiary column sits within, and on which main columns a combined column (and each of its cells) stands for. One file per protocol, next to the consolidated file; consolidation reads it before matching. Entries name source rows (table_number + activity_id, with activity_name as a check), source columns (table_number + column_position, with composite_label as a check) or source cells (row and column, with cell_value as a check), never unified ids, which are not stable across input changes. The Layer 3 analogue of soa-table-corrections.",
   "type": "object",
   "required": ["schema_name", "schema_version", "protocol_id", "corrections"],
   "additionalProperties": false,
@@ -12,8 +12,8 @@
       "description": "Schema identifier."
     },
     "schema_version": {
-      "enum": ["1.0", "1.1"],
-      "description": "Schema version. 1.1 adds op 'within', whose source and target are columns. Files stamped 1.0 remain valid."
+      "enum": ["1.0", "1.1", "1.2"],
+      "description": "Schema version. 1.1 adds op 'within', whose source and target are columns. 1.2 adds op 'covers' (column to column) and op 'cell_covers' (a cell to the main columns it applies to). Files stamped 1.0 and 1.1 remain valid."
     },
     "protocol_id": {
       "type": "string",
@@ -27,9 +27,16 @@
         "additionalProperties": false,
         "allOf": [
           {
-            "if": {"properties": {"op": {"const": "within"}}},
-            "then": {"properties": {"source": {"$ref": "#/definitions/column"}, "target": {"$ref": "#/definitions/column"}}},
-            "else": {"properties": {"source": {"$ref": "#/definitions/row_or_table"}, "target": {"$ref": "#/definitions/row"}}}
+            "if": {"properties": {"op": {"enum": ["within", "covers"]}}},
+            "then": {"properties": {"source": {"$ref": "#/definitions/column"}, "target": {"$ref": "#/definitions/column"}}}
+          },
+          {
+            "if": {"properties": {"op": {"const": "cell_covers"}}},
+            "then": {"properties": {"source": {"$ref": "#/definitions/cell"}, "target": {"$ref": "#/definitions/column_list"}}}
+          },
+          {
+            "if": {"properties": {"op": {"enum": ["keep", "split", "merge", "refines"]}}},
+            "then": {"properties": {"source": {"$ref": "#/definitions/row_or_table"}, "target": {"$ref": "#/definitions/row"}}}
           }
         ],
         "properties": {
@@ -39,16 +46,16 @@
           },
           "op": {
             "type": "string",
-            "enum": ["keep", "split", "merge", "refines", "within"],
-            "description": "keep=consolidation's result for the pair stands: 'source' stays merged with 'target', or stays separate from its near match 'target'; split='source' is taken out of the unified activity it shares with 'target' and becomes an activity of its own; merge='source' joins the unified activity of 'target'; refines='source' (a row or a whole table) details the row 'target', nothing is merged; within='source' (a column of a subsidiary table) is a timepoint taken within the visit of the column 'target' of a main_soa table, nothing is merged and the source column stays in its own segment; one entry per source column and main column, and a column without an entry is unknown (nothing is derived from header text). An entry whose premise no longer holds (a row renamed, a 'keep' or 'split' of a merge that no longer happens, a 'merge' that now happens by itself) stops consolidation."
+            "enum": ["keep", "split", "merge", "refines", "within", "covers", "cell_covers"],
+            "description": "keep=consolidation's result for the pair stands: 'source' stays merged with 'target', or stays separate from its near match 'target'; split='source' is taken out of the unified activity it shares with 'target' and becomes an activity of its own; merge='source' joins the unified activity of 'target'; refines='source' (a row or a whole table) details the row 'target', nothing is merged; within='source' (a column of a subsidiary table) is a timepoint taken within the visit of the column 'target' of a main_soa table, nothing is merged and the source column stays in its own segment; one entry per source column and main column, and a column without an entry is unknown (nothing is derived from header text); covers='source' (a combined column of a main_soa table) stands for the column 'target' of a main_soa table read before it, one entry per pair and at least two pairs per combined column, nothing is merged and the combined column stays where it is printed; cell_covers='source' (a cell of a column that has 'covers' entries) applies to the main columns listed in 'target', a subset of that column's covered columns; a cell whose value is 'X' applies to all covered columns by rule and takes no entry, and any other cell without an entry is unknown (nothing is derived from the printed value). An entry whose premise no longer holds (a row renamed, a 'keep' or 'split' of a merge that no longer happens, a 'merge' that now happens by itself) stops consolidation."
           },
           "source": {
-            "anyOf": [{"$ref": "#/definitions/row_or_table"}, {"$ref": "#/definitions/column"}],
-            "description": "The row the decision is about: the later-consolidated row of the pair. For 'refines' it may be a whole table (table_number only). For 'within' (only): the subsidiary column."
+            "anyOf": [{"$ref": "#/definitions/row_or_table"}, {"$ref": "#/definitions/column"}, {"$ref": "#/definitions/cell"}],
+            "description": "The row the decision is about: the later-consolidated row of the pair. For 'refines' it may be a whole table (table_number only). For 'within': the subsidiary column. For 'covers': the combined column. For 'cell_covers': the cell."
           },
           "target": {
-            "anyOf": [{"$ref": "#/definitions/row"}, {"$ref": "#/definitions/column"}],
-            "description": "The other row of the pair: a row of the unified activity 'source' is merged with, kept apart from, taken out of, joined to, or refines. Its table must be consolidated before the source's table. For 'within' (only): the column of a main_soa table the source column sits within."
+            "anyOf": [{"$ref": "#/definitions/row"}, {"$ref": "#/definitions/column"}, {"$ref": "#/definitions/column_list"}],
+            "description": "The other row of the pair: a row of the unified activity 'source' is merged with, kept apart from, taken out of, joined to, or refines. Its table must be consolidated before the source's table. For 'within': the column of a main_soa table the source column sits within. For 'covers': the main column the combined column stands for. For 'cell_covers': the main columns the cell applies to."
           },
           "reason": {
             "type": "string",
@@ -65,7 +72,7 @@
           }
         }
       },
-      "description": "The decisions, one entry per pair of rows (for 'refines': per row or table and the row it details; for 'within': per subsidiary column and main column)."
+      "description": "The decisions, one entry per pair of rows (for 'refines': per row or table and the row it details; for 'within': per subsidiary column and main column; for 'covers': per combined column and main column; for 'cell_covers': per cell)."
     }
   },
   "definitions": {
@@ -137,7 +144,44 @@
           "description": "The column's composite_label, carried as a check: it must equal the label in the resolved table."
         }
       },
-      "description": "A source column: one data column of one resolved table ('within' only)."
+      "description": "A source column: one data column of one resolved table ('within', 'covers', and the targets of 'cell_covers')."
+    },
+    "column_list": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/definitions/column"},
+      "description": "The main columns a cell applies to ('cell_covers' only)."
+    },
+    "cell": {
+      "type": "object",
+      "required": ["table_number", "activity_id", "activity_name", "column_position", "cell_value"],
+      "additionalProperties": false,
+      "properties": {
+        "table_number": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "table_metadata.table_number of the resolved table."
+        },
+        "activity_id": {
+          "type": "string",
+          "pattern": "^act-[0-9]{3}$",
+          "description": "activity_id of the cell's row in that table."
+        },
+        "activity_name": {
+          "type": "string",
+          "description": "The row's activity_name, carried as a check."
+        },
+        "column_position": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "column_position of the cell's data column in that table."
+        },
+        "cell_value": {
+          "type": "string",
+          "description": "The cell's value as printed, carried as a check: it must equal the value in the resolved table."
+        }
+      },
+      "description": "A source cell: one cell of one resolved table, named by its row and its column ('cell_covers' only)."
     }
   }
 }

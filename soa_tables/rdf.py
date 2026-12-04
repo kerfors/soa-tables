@@ -41,7 +41,7 @@ from soa_tables import config
 from soa_tables import identity as I
 from soa_tables import visualize as V
 from soa_tables.consolidate import UnifiedAnnotation as ConsolidatedAnnotation
-from soa_tables.consolidation_corrections import corrections_path
+from soa_tables.consolidation_corrections import RULE_MARK, corrections_path
 
 ST = Namespace(I.BASE + "terms/")
 PROV = Namespace("http://www.w3.org/ns/prov#")
@@ -358,6 +358,8 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
                 col_member[(c["xcol_id"], s["table_num"])] = s["column_id"]
             for w in c.get("within", []):
                 add(node, ST.withinColumn, el(xm["columns"][w["xcol_id"]]))
+            for cv in c.get("covers", []):
+                add(node, ST.coversColumn, el(xm["columns"][cv["xcol_id"]]))
 
     # consolidated cells: one source value each, derived from that table's cell
     row_member = {(ua["xact_id"], ref["table_num"]): ref["activity_id"]
@@ -373,6 +375,9 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         t = int(next(iter(c["source_values"])))
         source = (row_member[(c["xact_id"], t)], col_member[(c["xcol_id"], t)])
         add(node, PROV.wasDerivedFrom, el(tables[t]["cells"][source]))
+        # B49: the main columns this cell applies to, stated or by rule (the Decision, when stated, is the provenance)
+        for x in c.get("covers", {}).get("xcol_ids", []):
+            add(node, ST.coversColumn, el(xm["columns"][x]))
 
     # unified annotations and their document references
     for an in cons["unified_annotations"]:
@@ -430,10 +435,15 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(node, RDF.type, PROV.Activity)
         add(node, ST.op, _concept(ST.op, e["op"]))
         src, tgt = e["source"], e["target"]
-        if e["op"] == "within":
+        if e["op"] in ("within", "covers"):
             add(node, ST.decisionSource, el(tables[src["table_number"]]["columns"][
                 at_position[(src["table_number"], src["column_position"])][1]]))
             add(node, ST.decisionTarget, el(xm["columns"][at_position[(tgt["table_number"], tgt["column_position"])][0]]))
+        elif e["op"] == "cell_covers":
+            xcol, column_id = at_position[(src["table_number"], src["column_position"])]
+            add(node, ST.decisionSource, el(tables[src["table_number"]]["cells"][(src["activity_id"], column_id)]))
+            add(node, ST.decisionTarget,
+                el(xm["cells"][(ua_of_row[(src["table_number"], src["activity_id"])], xcol)]))
         else:
             add(node, ST.decisionSource,
                 row_iri(src) if "activity_id" in src else el(tables[src["table_number"]]["table"]))
@@ -671,6 +681,17 @@ def graph_to_json(ds: Dataset) -> dict:
     for (a, b), d in within_decision.items():
         within_of.setdefault(a, []).append({"xcol_id": lid(b), "correction_id": lid(d)})
         contains_of.setdefault(b, []).append({"xcol_id": lid(a), "correction_id": lid(d)})
+    # 'covers' (B49): the same pattern; st:coversColumn on a column is the fact, the 'covers' Decision names it
+    covers_decision = {(ucol_of_member[e["source"]], e["target"]): d
+                       for d, e in decisions.items() if e["op"] == "covers"}
+    stated = {(s, o) for s in ucols for o in g.objects(s, ST.coversColumn)}
+    if stated != set(covers_decision):
+        diff = sorted((lid(a), lid(b)) for a, b in stated ^ set(covers_decision))
+        raise ValueError(f"st:coversColumn on columns and the 'covers' decisions disagree: {diff}")
+    covers_of, covered_by_of = {}, {}
+    for (a, b), d in covers_decision.items():
+        covers_of.setdefault(a, []).append({"xcol_id": lid(b), "correction_id": lid(d)})
+        covered_by_of.setdefault(b, []).append({"xcol_id": lid(a), "correction_id": lid(d)})
 
     columns = []
     for s in ucols:
@@ -691,22 +712,42 @@ def graph_to_json(ds: Dataset) -> dict:
                                 for v in values],
             "source_columns": sources,
             **({"within": sorted(within_of[s], key=_sort_key)} if s in within_of else {}),
-            **({"contains": sorted(contains_of[s], key=_sort_key)} if s in contains_of else {})})
+            **({"contains": sorted(contains_of[s], key=_sort_key)} if s in contains_of else {}),
+            **({"covers": sorted(covers_of[s], key=_sort_key)} if s in covers_of else {}),
+            **({"covered_by": sorted(covered_by_of[s], key=_sort_key)} if s in covered_by_of else {})})
     columns.sort(key=lambda c: (c["source_columns"][0]["table_num"], c["source_columns"][0]["column_position"]))
     segments = {}
     for c in columns:
         segments.setdefault(c["segment"], []).append(c)
 
     # consolidated cells
+    # B49: st:coversColumn on a cell is the fact. A 'cell_covers' Decision targeting the cell makes it 'stated';
+    # without one it is 'rule', which needs the value 'X' and the column's whole covered set
+    cell_decision = {e["target"]: d for d, e in decisions.items() if e["op"] == "cell_covers"}
     cell_rc = {}
     matrix = []
     for s in of_type(ST.ConsolidatedCell):
         source = one(s, PROV.wasDerivedFrom)
         row = one(source, ST.row)
         cell_rc[s] = (lid(one(s, ST.activity)), lid(one(s, ST.column)))
+        value = str(one(s, ST.value))
+        applies = set(g.objects(s, ST.coversColumn))
+        covers = {}
+        if s in cell_decision:
+            if not applies:
+                raise ValueError(f"{lid(s)}: a 'cell_covers' decision ({lid(cell_decision[s])}) but no st:coversColumn")
+            covers = {"covers": {"xcol_ids": sorted(lid(x) for x in applies), "basis": "stated",
+                                 "correction_id": lid(cell_decision[s])}}
+        elif applies:
+            column = one(s, ST.column)
+            if value.strip() != RULE_MARK or applies != set(g.objects(column, ST.coversColumn)):
+                raise ValueError(f"{lid(s)}: st:coversColumn without a 'cell_covers' decision, and not the rule "
+                                 f"('{RULE_MARK}' over all of {lid(column)}'s covered columns)")
+            covers = {"covers": {"xcol_ids": sorted(lid(x) for x in applies), "basis": "rule"}}
         matrix.append({"xact_id": cell_rc[s][0], "xcol_id": cell_rc[s][1],
-                       "consolidated_value": str(one(s, ST.value)),
-                       "source_values": {str(rows[row]["table"]): str(one(source, ST.value))}})
+                       "consolidated_value": value,
+                       "source_values": {str(rows[row]["table"]): str(one(source, ST.value))},
+                       **covers})
     matrix.sort(key=lambda c: (c["xact_id"], c["xcol_id"]))
 
     # unified annotations
@@ -779,12 +820,15 @@ FIELDS = {
     "refines": ({"xact_id", "correction_id"}, set()),
     "refined_by": ({"xact_id", "table_num", "correction_id"}, set()),
     "column": ({"xcol_id", "composite_label", "segment", "population_track", "property_values",
-                "source_columns", "within", "contains"}, set()),
+                "source_columns", "within", "contains", "covers", "covered_by"}, set()),
     "within": ({"xcol_id", "correction_id"}, set()),
     "contains": ({"xcol_id", "correction_id"}, set()),
+    "covers": ({"xcol_id", "correction_id"}, set()),
+    "covered_by": ({"xcol_id", "correction_id"}, set()),
     "property_value": ({"level", "property_name", "property_type", "value", "source_property_id"}, set()),
     "source_column": ({"table_id", "table_num", "column_id", "column_position"}, set()),
-    "cell": ({"xact_id", "xcol_id", "consolidated_value", "source_values"}, set()),
+    "cell": ({"xact_id", "xcol_id", "consolidated_value", "source_values", "covers"}, set()),
+    "cell_covers": ({"xcol_ids", "basis", "correction_id"}, set()),
     "annotation": ({"xannot_id", "annotation_type", "annotation_text", "display_markers", "source_occurrences",
                     "referenced_xacts", "referenced_xcols", "referenced_props", "cell_references",
                     "occurrence_count", "annotation_scope", "document_references", "placeholder_reason",
@@ -885,7 +929,7 @@ def canonical(consolidated: dict, resolved: list, minted: dict) -> dict:
                 s["column_id"] = tables[s["table_num"]]["columns"][s["column_id"]]
                 sources.append(s)
             c["source_columns"] = sources
-            for k in ("within", "contains"):
+            for k in ("within", "contains", "covers", "covered_by"):
                 if k in c:
                     c[k] = sorted(({"xcol_id": cols[x["xcol_id"]], "correction_id": minted["decisions"][
                         x["correction_id"]]} for x in map(lambda r: _keep(r, k), c[k])), key=_sort_key)
@@ -896,6 +940,12 @@ def canonical(consolidated: dict, resolved: list, minted: dict) -> dict:
     for c in root["schedule_matrix"]:
         c = _keep(c, "cell")
         c["xact_id"], c["xcol_id"] = acts[c["xact_id"]], cols[c["xcol_id"]]
+        if "covers" in c:
+            cv = _keep(c["covers"], "cell_covers")
+            cv["xcol_ids"] = sorted(cols[x] for x in cv["xcol_ids"])
+            if "correction_id" in cv:
+                cv["correction_id"] = minted["decisions"][cv["correction_id"]]
+            c["covers"] = cv
         matrix.append(c)
     matrix.sort(key=lambda c: (c["xact_id"], c["xcol_id"]))
 

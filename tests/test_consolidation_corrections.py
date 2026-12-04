@@ -61,7 +61,7 @@ ISA_INFUSION = _row(2, "act-003", "Isatuximab")
 def test_without_a_sidecar_nothing_is_decided():
     out = consolidate_tables("NCT03637764", FIXTURE_FILES)
     meta = out["consolidation_metadata"]
-    assert out["schema_version"] == "1.9"
+    assert out["schema_version"] == "1.10"
     assert meta["review_stats"] == {"total": 0, "open": 0, "decided": 0, "near_matches": 0}
     assert meta["match_stats"]["decision"] == 0
     assert "corrections_applied" not in meta
@@ -389,7 +389,7 @@ def _raw(*entries: dict) -> dict:
     ([{"op": "within", "source": _col(1, 4), "target": _col(2, 2)}], "is main_soa, not subsidiary"),
     ([{"op": "within", "source": _col(2, 2), "target": _col(3, 5)}], "is subsidiary, not main_soa"),
     ([{"op": "within", "source": _col(2, 2), "target": PK}], "'within' takes columns"),
-    ([{"op": "refines", "source": _col(2, 2), "target": PK}], "only 'within' takes columns"),
+    ([{"op": "refines", "source": _col(2, 2), "target": PK}], "only 'within' and 'covers' take columns"),
     ([{"op": "within", "source": _col(2, 2), "target": _col(1, 4)},
       {"op": "within", "source": _col(2, 2), "target": _col(1, 4)}], "already stated"),
 ], ids=["unknown column", "label mismatch", "source = target", "source not subsidiary", "target not main_soa",

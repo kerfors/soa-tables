@@ -1054,6 +1054,11 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
     activities = data.get('unified_activities', [])
     matrix = {(m['xact_id'], m['xcol_id']): m['consolidated_value'] 
               for m in data.get('schedule_matrix', [])}
+    # B49: the main columns a cell of a combined column applies to (stated or by rule)
+    cell_covers = {(m['xact_id'], m['xcol_id']): m['covers']
+                   for m in data.get('schedule_matrix', []) if 'covers' in m}
+    label_of = {c['xcol_id']: c.get('composite_label', '')
+                for seg in data.get('timeline_segments', {}).values() for c in seg}
     
     # For track/domain/subsidiary segments, derive property hierarchy from columns
     # These segments may have different structure than main timeline
@@ -1145,6 +1150,19 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
                 f'<span title="{esc(label_of[w["xcol_id"]])} ({esc(w["correction_id"])})">&#8627; {esc(w["xcol_id"])}</span>'
                 for w in col.get('within', []))
             rows.append(f'<td class="{border_class(i).strip()}" style="text-align: center; font-size: 9px;">{within}</td>')
+        rows.append('</tr>')
+
+    # 'covers' entries of the consolidation sidecar (B49): the main columns a combined
+    # column stands for. Which of them each cell applies to shows on the cell's hover.
+    if any(col.get('covers') for col in columns):
+        rows.append('<tr><th class="frozen-col1" style="text-align: left; font-size: 9px;">Covers'
+                    '<br/><span style="font-size: 8px; opacity: 0.8;">main columns, stated in the sidecar</span></th>'
+                    '<th class="frozen-col2"></th>')
+        for i, col in enumerate(columns):
+            covers = '<br/>'.join(
+                f'<span title="{esc(label_of[c["xcol_id"]])} ({esc(c["correction_id"])})">&#8614; {esc(c["xcol_id"])}</span>'
+                for c in col.get('covers', []))
+            rows.append(f'<td class="{border_class(i).strip()}" style="text-align: center; font-size: 9px;">{covers}</td>')
         rows.append('</tr>')
     
     if segment == 'track':
@@ -1267,7 +1285,17 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
                     cell_bg = COLORS['cell_data']
                     text_color = COLORS['header']
                 
-                rows.append(f'<td class="{bc.strip()}" style="background: {cell_bg}; color: {text_color}; font-weight: bold; text-align: center;">{esc(value)}{xmarks}</td>')
+                hover = ''
+                if col.get('covers'):
+                    cv = cell_covers.get((xact_id, xcol_id))
+                    if cv is None:
+                        hover = 'applies to: not stated'
+                    else:
+                        how = f"stated, {esc(cv['correction_id'])}" if cv['basis'] == 'stated' else 'X, all covered columns by rule'
+                        hover = (f'applies to ({how}):&#10;'
+                                 + '&#10;'.join(f'{esc(x)} {esc(label_of[x])}' for x in cv['xcol_ids']))
+                    hover = f' title="{hover}"'
+                rows.append(f'<td class="{bc.strip()}" style="background: {cell_bg}; color: {text_color}; font-weight: bold; text-align: center;"{hover}>{esc(value)}{xmarks}</td>')
             else:
                 rows.append(f'<td class="{bc.strip()}">{xmarks}</td>')
         rows.append('</tr>')

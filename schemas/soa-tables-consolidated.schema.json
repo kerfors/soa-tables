@@ -23,8 +23,8 @@
     },
     "schema_version": {
       "type": "string",
-      "enum": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"],
-      "description": "Schema version. 1.2 adds property_type 'visit_attribute'. 1.3 adds near_matches on a unified activity and match_status / match_confidence on each source reference; from 1.3 a fuzzy match below the auto threshold is not merged, so review_queue is empty. 1.4 adds what the consolidation corrections sidecar (soa-consolidation-corrections) leaves in the output: 'decision' on a source reference or a near match, match_status 'decision', 'refines' / 'refined_by' on a unified activity, 'refines' on a source table, and review_stats / corrections_applied in consolidation_metadata. 1.5 adds document_references on a unified annotation. 1.6: a continuation or domain table's columns join the main columns they repeat (one unified column, several source_columns); the segment 'domain' is no longer produced. 1.7 adds annotation_type 'placeholder' with placeholder_reason, and review_note, on a unified annotation. 1.8 adds 'within' / 'contains' on a unified column, stated by 'within' entries of the consolidation corrections sidecar. 1.9 (B9): header rows in print order (property_hierarchy of a source table and of the consolidated table, property_values of a column; level governs the hierarchy only), and source_property_id on each column property value. Files stamped 1.1 to 1.8 remain valid."
+      "enum": ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"],
+      "description": "Schema version. 1.2 adds property_type 'visit_attribute'. 1.3 adds near_matches on a unified activity and match_status / match_confidence on each source reference; from 1.3 a fuzzy match below the auto threshold is not merged, so review_queue is empty. 1.4 adds what the consolidation corrections sidecar (soa-consolidation-corrections) leaves in the output: 'decision' on a source reference or a near match, match_status 'decision', 'refines' / 'refined_by' on a unified activity, 'refines' on a source table, and review_stats / corrections_applied in consolidation_metadata. 1.5 adds document_references on a unified annotation. 1.6: a continuation or domain table's columns join the main columns they repeat (one unified column, several source_columns); the segment 'domain' is no longer produced. 1.7 adds annotation_type 'placeholder' with placeholder_reason, and review_note, on a unified annotation. 1.8 adds 'within' / 'contains' on a unified column, stated by 'within' entries of the consolidation corrections sidecar. 1.9 (B9): header rows in print order (property_hierarchy of a source table and of the consolidated table, property_values of a column; level governs the hierarchy only), and source_property_id on each column property value. 1.10 (B49) adds 'covers' / 'covered_by' on a unified column, stated by 'covers' entries of the consolidation corrections sidecar, and 'covers' on a schedule cell of such a column. Files stamped 1.1 to 1.9 remain valid."
     },
     "protocol_id": {
       "type": "string",
@@ -681,6 +681,34 @@
               "correction_id": {"type": "string", "description": "Id of the sidecar entry"}
             }
           }
+        },
+        "covers": {
+          "type": "array",
+          "minItems": 2,
+          "description": "Main unified columns this combined column stands for (e.g. one printed column 'M2, M3, M4 and M6' over separate M2, M3, M4, M6 columns of an earlier main table), stated by 'covers' entries of the consolidation corrections sidecar, in timeline order. A relation, not a merge; the column stays where it is printed. Present only when there is one. From 1.10.",
+          "items": {
+            "type": "object",
+            "required": ["xcol_id", "correction_id"],
+            "additionalProperties": false,
+            "properties": {
+              "xcol_id": {"type": "string", "pattern": "^xcol-[0-9]{3}$", "description": "The main unified column"},
+              "correction_id": {"type": "string", "description": "Id of the sidecar entry"}
+            }
+          }
+        },
+        "covered_by": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Combined unified columns that stand for this column: the inverse of 'covers'. Present only when there is one. From 1.10.",
+          "items": {
+            "type": "object",
+            "required": ["xcol_id", "correction_id"],
+            "additionalProperties": false,
+            "properties": {
+              "xcol_id": {"type": "string", "pattern": "^xcol-[0-9]{3}$", "description": "The combined unified column"},
+              "correction_id": {"type": "string", "description": "Id of the sidecar entry"}
+            }
+          }
         }
       }
     },
@@ -780,6 +808,25 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "covers": {
+          "type": "object",
+          "required": ["xcol_ids", "basis"],
+          "additionalProperties": false,
+          "description": "In a combined column (one with 'covers'): the main columns this cell applies to. The cell stays in its own column as printed; this is an added fact. 'stated' by a 'cell_covers' entry of the consolidation corrections sidecar; 'rule' for a cell that reads 'X' (all covered columns). Absent for any other cell of a combined column (unknown). From 1.10.",
+          "properties": {
+            "xcol_ids": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"type": "string", "pattern": "^xcol-[0-9]{3}$"},
+              "description": "The main unified columns, in timeline order"
+            },
+            "basis": {"type": "string", "enum": ["stated", "rule"], "description": "How the set is known"},
+            "correction_id": {"type": "string", "description": "Id of the sidecar entry ('stated' only)"}
+          },
+          "if": {"properties": {"basis": {"const": "stated"}}},
+          "then": {"required": ["correction_id"]},
+          "else": {"not": {"required": ["correction_id"]}}
         }
       }
     },

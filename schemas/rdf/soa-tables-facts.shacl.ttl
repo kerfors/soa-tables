@@ -180,13 +180,18 @@ st:reviewStatus      a rdf:Property ; rdfs:label "review status" ; rdfs:comment 
     skos:changeNote "2026-12-04 (B54): the values are concepts of st:ReviewStatus; before, plain strings." .
 st:decidedBy         a rdf:Property ; rdfs:label "decided by" .
 st:op                a rdf:Property ; rdfs:label "op" ; rdfs:seeAlso st:DecisionOp ;
-    skos:changeNote "2026-12-04 (B54): the values are concepts of st:DecisionOp; before, plain strings." .
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:DecisionOp; before, plain strings." ,
+        "2026-12-04 (B49): two values added, st:DecisionOp-covers and st:DecisionOp-cell_covers." .
 st:decisionSource    a rdf:Property ; rdfs:label "decision source" .
-st:decisionTarget    a rdf:Property ; rdfs:label "decision target" ; rdfs:comment "For op refines, the unified activity refined; for op within, the main unified column; for keep, split and merge, the source row the sidecar names." .
+st:decisionTarget    a rdf:Property ; rdfs:label "decision target" ; rdfs:comment "For op refines, the unified activity refined; for op within and op covers, the main unified column; for op cell_covers, the consolidated cell; for keep, split and merge, the source row the sidecar names." ;
+    skos:changeNote "2026-12-04 (B49): also the targets of op covers (a unified column) and op cell_covers (a consolidated cell)." .
 st:reason            a rdf:Property ; rdfs:label "reason" .
 st:decidedByPerson   a rdf:Property ; rdfs:label "decided by person" .
 st:withinColumn      a rdf:Property ; rdfs:label "within column" ;
     rdfs:comment "This subsidiary unified column is a timepoint taken within the visit of the object, a main unified column, as stated by a 'within' entry of the consolidation corrections sidecar (that Decision is the provenance). Never derived from header text; a column without it is unknown." .
+st:coversColumn      a rdf:Property ; rdfs:label "covers column" ;
+    rdfs:comment "The subject stands for the object, a main unified column. On a UnifiedColumn: a combined column (one printed column over several main columns of an earlier main table), stated by a 'covers' entry of the consolidation corrections sidecar (that Decision is the provenance). On a ConsolidatedCell of such a column: a main column the printed value applies to, stated by a 'cell_covers' entry (that Decision is the provenance), or, for a cell that reads 'X', every column the combined column covers (by rule, no Decision). Never derived from printed text; a cell without it is unknown. The cell stays in its own column as printed." ;
+    skos:changeNote "2026-12-04 (B49): added." .
 
 # ============================================================== concept schemes
 #
@@ -445,7 +450,9 @@ st:DecisionOp a skos:ConceptScheme ; rdfs:label "Decision op" ;
         st:DecisionOp-split ,
         st:DecisionOp-merge ,
         st:DecisionOp-refines ,
-        st:DecisionOp-within .
+        st:DecisionOp-within ,
+        st:DecisionOp-covers ,
+        st:DecisionOp-cell_covers .
 st:DecisionOp-keep a skos:Concept ; skos:inScheme st:DecisionOp ;
     skos:notation "keep" ; skos:prefLabel "keep" ;
     skos:definition "Consolidation's result for the pair stands: merged stays merged, kept separate stays separate." .
@@ -461,6 +468,12 @@ st:DecisionOp-refines a skos:Concept ; skos:inScheme st:DecisionOp ;
 st:DecisionOp-within a skos:Concept ; skos:inScheme st:DecisionOp ;
     skos:notation "within" ; skos:prefLabel "within" ;
     skos:definition "The source (a column of a subsidiary table) is a timepoint within the visit of the target column of a main SoA table; nothing is merged." .
+st:DecisionOp-covers a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "covers" ; skos:prefLabel "covers" ;
+    skos:definition "The source (a combined column of a main SoA table) stands for the target column of a main SoA table read before it; nothing is merged." .
+st:DecisionOp-cell_covers a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "cell_covers" ; skos:prefLabel "cell_covers" ;
+    skos:definition "The source (a cell of a combined column) applies to the main columns the entry lists, a subset of the columns the combined column covers." .
 
 # ============================================================== shapes
 
@@ -598,7 +611,8 @@ st:UnifiedColumnShape a sh:NodeShape ;
         [ sh:path st:populationTrack ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:propertyValue ; sh:class st:ColumnPropertyValue ; sh:nodeKind sh:IRI ] ,
         [ sh:path prov:wasDerivedFrom ; sh:class st:SourceColumn ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
-        [ sh:path st:withinColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] .
+        [ sh:path st:withinColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] ,
+        [ sh:path st:coversColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] .
 
 st:ColumnPropertyValueShape a sh:NodeShape ;
     sh:targetClass st:ColumnPropertyValue ;
@@ -619,7 +633,8 @@ st:ConsolidatedCellShape a sh:NodeShape ;
         [ sh:path st:activity ; sh:class st:UnifiedActivity ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:column ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path prov:wasDerivedFrom ; sh:class st:SourceCell ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path prov:wasDerivedFrom ; sh:class st:SourceCell ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path st:coversColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] .
 
 st:UnifiedAnnotationShape a sh:NodeShape ;
     sh:targetClass st:UnifiedAnnotation ;
@@ -664,11 +679,11 @@ st:DecisionShape a sh:NodeShape ;
     sh:targetClass st:Decision ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
-        [ sh:path st:op ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( st:DecisionOp-keep st:DecisionOp-split st:DecisionOp-merge st:DecisionOp-refines st:DecisionOp-within ) ] ,
+        [ sh:path st:op ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( st:DecisionOp-keep st:DecisionOp-split st:DecisionOp-merge st:DecisionOp-refines st:DecisionOp-within st:DecisionOp-covers st:DecisionOp-cell_covers ) ] ,
         [ sh:path st:decisionSource ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:or ( [ sh:class st:SourceActivityRow ] [ sh:class st:SourceTable ] [ sh:class st:SourceColumn ] ) ] ,
+          sh:or ( [ sh:class st:SourceActivityRow ] [ sh:class st:SourceTable ] [ sh:class st:SourceColumn ] [ sh:class st:SourceCell ] ) ] ,
         [ sh:path st:decisionTarget ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:or ( [ sh:class st:SourceActivityRow ] [ sh:class st:UnifiedActivity ] [ sh:class st:UnifiedColumn ] ) ] ,
+          sh:or ( [ sh:class st:SourceActivityRow ] [ sh:class st:UnifiedActivity ] [ sh:class st:UnifiedColumn ] [ sh:class st:ConsolidatedCell ] ) ] ,
         [ sh:path st:reason ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:decidedByPerson ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path prov:endedAtTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] .

@@ -9,7 +9,8 @@ This is structural consolidation only:
   on any table pair: the activity stays separate and carries the near match as a
   hint (near_matches)
 - Human decisions on those matches, read from the protocol's consolidation
-  corrections sidecar when one exists (keep / split / merge / refines / within)
+  corrections sidecar when one exists (keep / split / merge / refines / within / covers /
+  cell_covers)
 - Column alignment into timeline segments (main, track, subsidiary); a continuation
   or domain table prints the columns of one main_soa table and its columns join
   those main columns (identity, inventory item 32 (a))
@@ -29,7 +30,7 @@ from collections import defaultdict
 
 from .base import PipelineStepBase
 from . import config
-from .consolidation_corrections import corrections_path, index_corrections
+from .consolidation_corrections import RULE_MARK, corrections_path, index_corrections
 
 
 # =============================================================================
@@ -578,6 +579,8 @@ class UnifiedColumn:
     source_columns: list = field(default_factory=list)
     within: list = field(default_factory=list)
     contains: list = field(default_factory=list)
+    covers: list = field(default_factory=list)
+    covered_by: list = field(default_factory=list)
 
     @property
     def table_nums(self) -> Set[int]:
@@ -593,7 +596,10 @@ class UnifiedColumn:
             'source_columns': self.source_columns,
             # Present only when a 'within' entry of the sidecar names the column.
             **({'within': self.within} if self.within else {}),
-            **({'contains': self.contains} if self.contains else {})
+            **({'contains': self.contains} if self.contains else {}),
+            # Present only when a 'covers' entry of the sidecar names the column (from 1.10, B49).
+            **({'covers': self.covers} if self.covers else {}),
+            **({'covered_by': self.covered_by} if self.covered_by else {})
         }
 
 
@@ -735,6 +741,35 @@ class ColumnConsolidator:
                     f"({target_col.xcol_id})")
             source_col.within.append({'xcol_id': target_col.xcol_id, 'correction_id': cid})
             target_col.contains.append({'xcol_id': source_col.xcol_id, 'correction_id': cid})
+
+    def apply_covers(self, covers: List[dict]):
+        """Record 'covers' entries: `covers` on the combined column, `covered_by` on
+        each main column it stands for. Nothing is merged; the combined column stays
+        where it is printed. Both lists in timeline order. Must be called after
+        process_tables."""
+        by_position = {(sc['table_num'], sc['column_position']): ucol
+                       for ucol in self.columns for sc in ucol.source_columns}
+        for entry in covers:
+            cid, source, target = entry['id'], entry['source'], entry['target']
+            ends = []
+            for side, col in (('source', source), ('target', target)):
+                key = (col['table_number'], col['column_position'])
+                if key not in by_position:
+                    raise ValueError(
+                        f"Consolidation correction {cid}: {side} column T{key[0]} position {key[1]} "
+                        f"is not in any unified column")
+                ends.append(by_position[key])
+            source_col, target_col = ends
+            if source_col is target_col:
+                raise ValueError(
+                    f"Consolidation correction {cid}: source and target are the same unified column "
+                    f"({target_col.xcol_id})")
+            source_col.covers.append({'xcol_id': target_col.xcol_id, 'correction_id': cid})
+            target_col.covered_by.append({'xcol_id': source_col.xcol_id, 'correction_id': cid})
+        order = {ucol.xcol_id: i for i, ucol in enumerate(self.columns)}
+        for ucol in self.columns:
+            ucol.covers.sort(key=lambda c: order[c['xcol_id']])
+            ucol.covered_by.sort(key=lambda c: order[c['xcol_id']])
 
     def _add_table_columns(self, table: dict, table_num: int, 
                            segment: str, track: Optional[str]):
@@ -1625,6 +1660,37 @@ def build_schedule_matrix(
     return result
 
 
+def apply_cell_covers(matrix: List[dict], cell_covers: List[dict], columns: 'ColumnConsolidator',
+                      act_to_xact: Dict[Tuple[int, str], str]) -> None:
+    """Give each cell of a combined column the main columns it applies to (B49): the
+    set a 'cell_covers' entry states, or all covered columns for an 'X' (rule). Any
+    other cell of a combined column gets nothing (unknown). The cell stays in its own
+    column as printed; `covers` is an added fact."""
+    covered = {ucol.xcol_id: [c['xcol_id'] for c in ucol.covers] for ucol in columns.columns if ucol.covers}
+    by_position = {(sc['table_num'], sc['column_position']): ucol.xcol_id
+                   for ucol in columns.columns for sc in ucol.source_columns}
+    stated = {}
+    for entry in cell_covers:
+        src = entry['source']
+        key = (act_to_xact[(src['table_number'], src['activity_id'])],
+               by_position[(src['table_number'], src['column_position'])])
+        stated[key] = entry
+    for cell in matrix:
+        allowed = covered.get(cell['xcol_id'])
+        if allowed is None:
+            continue
+        entry = stated.pop((cell['xact_id'], cell['xcol_id']), None)
+        if entry:
+            named = {by_position[(t['table_number'], t['column_position'])] for t in entry['target']}
+            cell['covers'] = {'xcol_ids': [x for x in allowed if x in named], 'basis': 'stated',
+                              'correction_id': entry['id']}
+        elif cell['consolidated_value'].strip() == RULE_MARK:
+            cell['covers'] = {'xcol_ids': list(allowed), 'basis': 'rule'}
+    if stated:
+        raise ValueError(
+            f"Consolidation corrections {sorted(e['id'] for e in stated.values())}: no consolidated cell to state")
+
+
 # =============================================================================
 # Core Consolidation Function
 # =============================================================================
@@ -1666,8 +1732,8 @@ def consolidate_tables(protocol_id: str, resolved_files: List[Path],
         tables_by_type[t['table_metadata']['table_type']].append(num)
 
     # Human decisions on cross-table matches, checked against the tables first
-    decisions, refinements, withins = (
-        index_corrections(corrections_doc, protocol_id, tables) if corrections_doc else ({}, [], [])
+    decisions, refinements, withins, covers, cell_covers = (
+        index_corrections(corrections_doc, protocol_id, tables) if corrections_doc else ({}, [], [], [], [])
     )
 
     # Activity consolidation
@@ -1712,6 +1778,7 @@ def consolidate_tables(protocol_id: str, resolved_files: List[Path],
     col_consolidator = ColumnConsolidator()
     col_consolidator.process_tables(tables, tables_by_type)
     col_consolidator.apply_withins(withins)
+    col_consolidator.apply_covers(covers)
 
     # Build cross-table mappings (used by matrix and annotation consolidation)
     act_to_xact, col_to_xcol = build_cross_table_mappings(
@@ -1721,6 +1788,7 @@ def consolidate_tables(protocol_id: str, resolved_files: List[Path],
 
     # Build schedule matrix
     matrix = build_schedule_matrix(tables, act_to_xact, col_to_xcol)
+    apply_cell_covers(matrix, cell_covers, col_consolidator, act_to_xact)
 
     # Annotation consolidation
     annot_consolidator = AnnotationConsolidator()
@@ -1754,7 +1822,7 @@ def consolidate_tables(protocol_id: str, resolved_files: List[Path],
     # Build output
     return {
         "schema_name": "soa-tables-consolidated",
-        "schema_version": "1.9",
+        "schema_version": "1.10",
         "protocol_id": protocol_id,
         "consolidation_metadata": {
             "consolidated_at": datetime.now(timezone.utc).isoformat(),
