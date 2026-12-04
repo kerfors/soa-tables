@@ -13,7 +13,7 @@ guess where guessing would be silent.
 | `gate.py` | per-table promotion gate: schema, private-use characters, orphans, marker agreement, containment, typing, page coverage, merged ranges, baseline deltas, marker bindings, review items vs report, provenance, quote fidelity; `--partial` when only some tables of a study are staged |
 | `calib_tree.py` | builds the calibration tree for `gate.py` from the published corpus: per table the `.verified.json` where a sidecar produced one, the raw extraction otherwise, plus the study's reports (B51) |
 | `dryrun.py` | the two gate steps that need the corpus rather than the staging area — row audit, and the deterministic layers — in a throwaway scratch collection |
-| `promote_dryrun.py` | rehearses the whole promotion (install, retire/keep sidecars, rebuild, regenerate the published index pages) so it can be checked before anything real is touched |
+| `promote_dryrun.py` | rehearses the whole promotion (install, retire/keep sidecars, rebuild, regenerate the published index pages) so it can be checked before anything real is touched; the retire/keep lists come from a plan JSON per sweep (B28) |
 | `audit_blinding.py` | reads the subagent transcripts and reports tool calls that reached outside the blind tree, or into memory, Project knowledge or past chats |
 | `stamp_model.py` | writes `extraction_metadata.model` into staged extractions from the run setting; refuses to overwrite a different value |
 | `baseline.py` | regenerates `documents/re-extraction-baseline.json` from the accepted corpus with the gate's and the row audit's own code; same corpus, same bytes |
@@ -65,9 +65,11 @@ collection at a time, with that collection's `SOA_TABLES_BASELINE`. Two effects 
 shows the sidecar effect as deltas on corrected tables (the baseline is raw, like staging), and
 without the PDFs a quote the log took from text a correction has since changed shows as unverified.
 
-**5. Rehearse the promotion in a scratch collection** with `promote_dryrun.py`, then compare the
-real rebuild against the rehearsal by timestamp-scrubbed corpus hash. Identical hashes are what let
-a test suite run in one environment vouch for a rebuild done in another.
+**5. Rehearse the promotion in a scratch collection** with `promote_dryrun.py PLAN.json`, then
+compare the real rebuild against the rehearsal by timestamp-scrubbed corpus hash. Identical hashes
+are what let a test suite run in one environment vouch for a rebuild done in another. The plan names
+each sidecar of the staged studies once, under `retire` or `keep`; the run stops if one is missing
+or unknown (sweep 1: `documents/promotion-plan-sweep1.json`).
 
 ## Traps that cost real time
 

@@ -1,0 +1,11 @@
+{
+ "note": "Record of the usdm_data sweep-1 promotion (Phase 3, 2026-08-17), formerly hard-coded in tools/promote_dryrun.py (B28). Retire: Family A (NCT02107703 T1/T2, 54 corrections) and Family C (NCT04677179 T4, 3) - reproduced natively by the re-extraction. Keep: Family B (NCT01847274 T3, 12) - human clinical verdicts, all 12 still matched on annotation_marker against the fresh extraction. Installed from SOA_TABLES_SIDECARS at the same promotion: NCT04557384 T3 sample names, NCT05176314 + NCT05324124 redaction placeholders. A dated record: re-derive the plan per sweep, do not reuse it.",
+ "retire": [
+  "NCT02107703_Table_01_corrections.json",
+  "NCT02107703_Table_02_corrections.json",
+  "NCT04677179_Table_04_corrections.json"
+ ],
+ "keep": [
+  "NCT01847274_Table_03_corrections.json"
+ ]
+}
