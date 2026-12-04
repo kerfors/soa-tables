@@ -12,8 +12,9 @@ Transcript, not interpretation: no USDM, no CDISC terms.
 
 One file per protocol, one named graph per transcription. The graph name is the transcription IRI
 `{M}/soa-tables-v1`, where `{M}` = `{B}sha256/{hex}` of the protocol file of record (see identity.md).
-The Transcription node carries the file and study it is about, `consolidatedAt`, `consolidator`, `schemaVersion`, and
-two pins: `collectionsCommit` (the data repository commit of the inputs) and `codeCommit` (the soa-tables commit).
+The Transcription node carries the file it transcribes (`prov:hadPrimarySource`) and the study it is about
+(`st:aboutStudy`), `prov:generatedAtTime` (the consolidation time), `consolidator`, `schemaVersion`, and two pins:
+`collectionsCommit` (the data repository commit of the inputs) and `codeCommit` (the soa-tables commit).
 
 Built from one protocol folder:
 
@@ -30,33 +31,75 @@ page agree on the pairs as well as on "n open of N".
 
 ## Classes
 
-| Class | Local id | What it is |
-|---|---|---|
-| File | `{B}sha256/{hex}` | the protocol file of record |
-| Page | `{M}/page/{n}` | a physical page of the file |
-| Study | `{B}study/{key}` | NCT id, or the collection key where there is none |
-| Transcription | `{M}/soa-tables-v1` | one transcription of one file; names the graph |
-| SourceTable | `t01` | a printed SoA table, with first and last page |
-| SourceActivityRow | `t01-r026` | an activity row as printed, with its page |
-| SourcePropertyRow | `t01-r003` | a header band row (level, type, name) |
-| SourceColumn | `t01-c005` | a printed column |
-| SourceAnnotation | `t01-n-a` | a printed note marker in a table |
-| SourceCell | `t01-r026-c005` | a cell value as printed |
-| UnifiedActivity | `u-…` | an activity across tables; `member` = its source rows |
-| UnifiedProperty | `u-t01-r003` | a header band across tables |
-| UnifiedColumn | `u-…` | a column across tables, with segment and property values |
-| ColumnPropertyValue | `u-…-v01` | one header value of a unified column, by position |
-| ConsolidatedCell | `m-…` | a cell of the consolidated matrix; `prov:wasDerivedFrom` its source cell |
-| UnifiedAnnotation | `u-…` | a note across tables, with its occurrences and what it refers to |
-| DocumentReference | `u-…-d01` | what a note's text points at, as printed |
-| Match | `match-{row}--{row}` | a pair of rows consolidation merged, split or kept separate; review status |
-| Decision | `decision-{entry}` | a sidecar entry (keep, split, merge, refines) with reason, person and time |
+| Class | Local id | What it is | Also typed |
+|---|---|---|---|
+| File | `{B}sha256/{hex}` | the protocol file of record | `prov:Entity`, `fabio:DigitalManifestation` |
+| Page | `{M}/page/{n}` | a physical page of the file | `fabio:Page` |
+| Study | `{B}study/{key}` | NCT id, or the collection key where there is none | |
+| Transcription | `{M}/soa-tables-v1` | one transcription of one file; names the graph | `prov:Entity` |
+| SourceTable | `t01` | a printed SoA table, with first and last page | `doco:Table` |
+| SourceActivityRow | `t01-r026` | an activity row as printed, with its page | |
+| SourcePropertyRow | `t01-r003` | a header band row (level, type, name) | |
+| SourceColumn | `t01-c005` | a printed column | |
+| SourceAnnotation | `t01-n-a` | a printed note marker in a table | |
+| SourceCell | `t01-r026-c005` | a cell value as printed | |
+| UnifiedActivity | `u-…` | an activity across tables; `prov:wasDerivedFrom` its source rows | |
+| UnifiedProperty | `u-t01-r003` | a header band across tables | |
+| UnifiedColumn | `u-…` | a column across tables, with segment and property values | |
+| ColumnPropertyValue | `u-…-v01` | one header value of a unified column, by position | |
+| ConsolidatedCell | `m-…` | a cell of the consolidated matrix; `prov:wasDerivedFrom` its source cell | |
+| UnifiedAnnotation | `u-…` | a note across tables, with its occurrences and what it refers to | |
+| DocumentReference | `u-…-d01` | what a note's text points at, as printed | |
+| Match | `match-{row}--{row}` | a pair of rows consolidation merged, split or kept separate; review status | |
+| Decision | `decision-{entry}` | a sidecar entry (keep, split, merge, refines) with reason, person and time | `prov:Activity` |
 
-Element IRIs are `{M}/soa-tables-v1/{localId}`. Terms live under `{B}terms/` (prefix `st:`); the only external term is
-`prov:wasDerivedFrom`. `{B}` is `https://kerfors.github.io/soa-tables/id/` until the w3id base is registered.
+Element IRIs are `{M}/soa-tables-v1/{localId}`. The SoA-specific terms live under `{B}terms/` (prefix `st:`); provenance
+and document structure use standard terms (next section). `{B}` is `https://kerfors.github.io/soa-tables/id/`, the
+permanent base for instances and `st:` terms.
 
 Literals: strings are plain literals; non-integer numbers `xsd:decimal` (exact); dateTimes as written, not normalised.
 Values from a closed list are plain strings checked with `sh:in`, as in the JSON Schemas.
+
+## Vocabularies
+
+Split by role (B33):
+- Standard terms are emitted directly for provenance and document structure, so plain SPARQL sees them (no alignment
+  file): PROV-O `prov:` <http://www.w3.org/ns/prov#>, Dublin Core terms `dct:` <http://purl.org/dc/terms/>,
+  FaBiO `fabio:` <http://purl.org/spar/fabio/> and DoCO `doco:` <http://purl.org/spar/doco/>.
+- `st:` stays for the SoA-specific classes and properties.
+- Every node keeps exactly one `st:` class; the standard types (column "Also typed" above) come in addition. The
+  closed shapes ignore `rdf:type`, so `sh:class st:X` keeps working.
+
+| Standard property | On | Object |
+|---|---|---|
+| `dct:isPartOf` | Page | its File |
+| `dct:isPartOf` | SourceActivityRow, SourcePropertyRow, SourceColumn, SourceAnnotation | its SourceTable |
+| `dct:identifier` | Study | the study key (NCT id or collection key) |
+| `dct:title` | SourceTable | the printed title |
+| `prov:hadPrimarySource` | Transcription | the File |
+| `prov:generatedAtTime` | Transcription | consolidation time |
+| `prov:wasDerivedFrom` | UnifiedActivity, UnifiedProperty, UnifiedColumn | its source rows or columns |
+| `prov:wasDerivedFrom` | UnifiedAnnotation | its printed occurrences (SourceAnnotation) |
+| `prov:wasDerivedFrom` | ConsolidatedCell | its source cell |
+| `prov:endedAtTime` | Decision | when it was decided |
+
+`dct:isPartOf` and `prov:wasDerivedFrom` are used on several classes; the subject's `st:` class tells the uses apart.
+
+Kept as `st:` on purpose: `name` (no `rdfs:label`), `aboutStudy` (`dct:subject` is too loose), `purpose`,
+`firstPage` / `lastPage` / `onPage`, the build pins and `decidedByPerson` (literals for now), and all SoA structure,
+matching, review status and references. Values from closed lists stay plain strings with `sh:in`; SKOS concept
+schemes for them are a later step (backlog).
+
+## Changes
+
+Change policy for `st:` terms: no term is removed or renamed silently. A change is either additive, or the old term
+stays for one release marked `owl:deprecated true` with `dct:isReplacedBy` its successor. The `codeCommit` pin on a
+graph tells which shapes file it was built against.
+
+- 2026-12-04, B33: standard vocabularies. Retired, before anything read them: `st:inFile`, `st:inTable` (now
+  `dct:isPartOf`), `st:studyKey` (`dct:identifier`), `st:ofFile` (`prov:hadPrimarySource`), `st:consolidatedAt`
+  (`prov:generatedAtTime`), `st:title` (`dct:title`), `st:member`, `st:occurrence` (`prov:wasDerivedFrom`),
+  `st:decidedAt` (`prov:endedAtTime`). Added types: see "Also typed".
 
 ## STORED, DERIVED, OUT
 
@@ -101,7 +144,8 @@ Tests (need `rdflib`, a runtime dependency, and `pyshacl` from the `test` extra;
 - `tests/test_rdf.py`, per consolidated protocol in the collections checkout: round trip back to the consolidated
   JSON (P1); conforms to the closed shapes (P2); two builds byte-identical, every element IRI minted by
   `identity.mint_all` (P3); open / total matches equal the page (P4); every activity row on one page inside its
-  table's range (P5); decisions equal the sidecar. Per collection: a folder without a consolidated file has an
+  table's range (P5); decisions equal the sidecar; no retired `st:` term, and the standard types on their classes
+  only (P10). Per collection: a folder without a consolidated file has an
   `excluded_reason` (P8). Plus failure tests for a missing file of record, a field on no list and bad commits.
 
 Per-protocol TriG files are not published yet; they will live beside the other outputs in the collections repository.

@@ -16,9 +16,31 @@
 #   writes xsd:double with 7 digits).
 # - Values from a closed list are plain strings with sh:in, as in the JSON
 #   Schemas the consolidated JSON follows.
+#
+# Vocabularies (B33, approach C: split by role):
+# - Standard terms for provenance and document structure, emitted directly so
+#   plain SPARQL sees them (no alignment file): PROV-O (prov:), Dublin Core
+#   terms (dct:), FaBiO (fabio:), DoCO (doco:).
+# - st: for the SoA-specific classes and properties.
+# - Every node keeps its one st: class, so sh:class st:X keeps working. Added
+#   types, ignored by the closed shapes: File prov:Entity and
+#   fabio:DigitalManifestation; Page fabio:Page; Transcription prov:Entity;
+#   SourceTable doco:Table; Decision prov:Activity.
+# - Standard properties: dct:isPartOf (Page -> File; source rows, columns and
+#   annotations -> SourceTable), dct:identifier (Study), dct:title
+#   (SourceTable), prov:hadPrimarySource (Transcription -> File),
+#   prov:generatedAtTime (Transcription), prov:wasDerivedFrom (unified items
+#   -> their source elements; ConsolidatedCell -> SourceCell),
+#   prov:endedAtTime (Decision).
+# - Change policy for st: (documents/rdf-interface.md, Changes): no st: term is
+#   removed or renamed silently; a change is additive, or the old term stays
+#   one release with owl:deprecated true and dct:isReplacedBy its successor.
 
 @prefix st:   <https://kerfors.github.io/soa-tables/id/terms/> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+@prefix fabio: <http://purl.org/spar/fabio/> .
+@prefix doco: <http://purl.org/spar/doco/> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -31,7 +53,7 @@ st:File a rdfs:Class ; rdfs:label "File" ;
 st:Page a rdfs:Class ; rdfs:label "Page" ;
     rdfs:comment "A physical page of a file, from 1. IRI {M}/page/{n}." .
 st:Study a rdfs:Class ; rdfs:label "Study" ;
-    rdfs:comment "IRI {B}study/{studyKey}: the NCT id, or the collection key where there is none." .
+    rdfs:comment "IRI {B}study/{dct:identifier}: the NCT id, or the collection key where there is none." .
 st:Transcription a rdfs:Class ; rdfs:label "Transcription" ;
     rdfs:comment "One transcription of one file. IRI {M}/soa-tables-v1; it names the graph that holds the facts." .
 
@@ -73,11 +95,7 @@ st:Decision a rdfs:Class ; rdfs:label "Decision" ;
 # file, page, study, transcription
 st:sha256            a rdf:Property ; rdfs:label "sha256" ; rdfs:comment "SHA-256 of the file's bytes, 64 lowercase hex characters." .
 st:pageNumber        a rdf:Property ; rdfs:label "page number" ; rdfs:comment "Physical page in the file, from 1." .
-st:inFile            a rdf:Property ; rdfs:label "in file" .
-st:studyKey          a rdf:Property ; rdfs:label "study key" .
-st:ofFile            a rdf:Property ; rdfs:label "of file" .
 st:aboutStudy        a rdf:Property ; rdfs:label "about study" .
-st:consolidatedAt    a rdf:Property ; rdfs:label "consolidated at" .
 st:consolidator      a rdf:Property ; rdfs:label "consolidator" ; rdfs:comment "The consolidation step and its version, as written in the consolidated JSON." .
 st:schemaVersion     a rdf:Property ; rdfs:label "schema version" ; rdfs:comment "schema_version of the consolidated JSON read." .
 st:collectionsCommit a rdf:Property ; rdfs:label "collections commit" ; rdfs:comment "The collections HEAD the inputs were read at (clean tree)." .
@@ -86,14 +104,12 @@ st:codeCommit        a rdf:Property ; rdfs:label "code commit" ; rdfs:comment "T
 # tables, rows, columns, annotations, cells
 st:tableNumber       a rdf:Property ; rdfs:label "table number" .
 st:tableType         a rdf:Property ; rdfs:label "table type" .
-st:title             a rdf:Property ; rdfs:label "title" .
 st:purpose           a rdf:Property ; rdfs:label "purpose" ; rdfs:comment "table_purpose: prose written by the extraction model." .
 st:trackLabel        a rdf:Property ; rdfs:label "track label" .
 st:firstPage         a rdf:Property ; rdfs:label "first page" .
 st:lastPage          a rdf:Property ; rdfs:label "last page" .
 st:rowPosition       a rdf:Property ; rdfs:label "row position" ; rdfs:comment "Printed row_position." .
 st:columnPosition    a rdf:Property ; rdfs:label "column position" ; rdfs:comment "Printed column_position." .
-st:inTable           a rdf:Property ; rdfs:label "in table" .
 st:onPage            a rdf:Property ; rdfs:label "on page" ; rdfs:comment "The page an activity row was read from (extraction source_page; the .verified.json where present), as its physical page in the file (pages.json physical_page). Tiled tables: the page the row was first read from. Property rows have none: the extraction gives no page for a header band; the table's firstPage and lastPage bound it." .
 st:hierarchyPosition a rdf:Property ; rdfs:label "hierarchy position" ; rdfs:comment "Position of a property row in its table's property hierarchy, from 1." .
 st:marker            a rdf:Property ; rdfs:label "marker" ; rdfs:comment "The printed marker, as printed." .
@@ -120,7 +136,6 @@ st:displayOrder      a rdf:Property ; rdfs:label "display order" .
 st:qualifiedKey      a rdf:Property ; rdfs:label "qualified key" .
 st:isSectionHeader   a rdf:Property ; rdfs:label "is section header" .
 st:isRedacted        a rdf:Property ; rdfs:label "is redacted" .
-st:member            a rdf:Property ; rdfs:label "member" ; rdfs:comment "A source element the cross-table item was made from." .
 st:compositeLabel    a rdf:Property ; rdfs:label "composite label" .
 st:segment           a rdf:Property ; rdfs:label "segment" .
 st:populationTrack   a rdf:Property ; rdfs:label "population track" .
@@ -137,7 +152,6 @@ st:text              a rdf:Property ; rdfs:label "text" .
 st:placeholderReason a rdf:Property ; rdfs:label "placeholder reason" .
 st:reviewNote        a rdf:Property ; rdfs:label "review note" .
 st:annotationScope   a rdf:Property ; rdfs:label "annotation scope" .
-st:occurrence        a rdf:Property ; rdfs:label "occurrence" ; rdfs:comment "A printed occurrence of the note." .
 st:refersToActivity  a rdf:Property ; rdfs:label "refers to activity" .
 st:refersToColumn    a rdf:Property ; rdfs:label "refers to column" .
 st:refersToCell      a rdf:Property ; rdfs:label "refers to cell" .
@@ -157,7 +171,6 @@ st:decisionSource    a rdf:Property ; rdfs:label "decision source" .
 st:decisionTarget    a rdf:Property ; rdfs:label "decision target" ; rdfs:comment "For op refines, the unified activity refined; for op within, the main unified column; for keep, split and merge, the source row the sidecar names." .
 st:reason            a rdf:Property ; rdfs:label "reason" .
 st:decidedByPerson   a rdf:Property ; rdfs:label "decided by person" .
-st:decidedAt         a rdf:Property ; rdfs:label "decided at" .
 st:withinColumn      a rdf:Property ; rdfs:label "within column" ;
     rdfs:comment "This subsidiary unified column is a timepoint taken within the visit of the object, a main unified column, as stated by a 'within' entry of the consolidation corrections sidecar (that Decision is the provenance). Never derived from header text; a column without it is unknown." .
 
@@ -174,21 +187,21 @@ st:PageShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:pageNumber ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
-        [ sh:path st:inFile ; sh:class st:File ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path dct:isPartOf ; sh:class st:File ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 st:StudyShape a sh:NodeShape ;
     sh:targetClass st:Study ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
-        [ sh:path st:studyKey ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path dct:identifier ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 st:TranscriptionShape a sh:NodeShape ;
     sh:targetClass st:Transcription ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
-        [ sh:path st:ofFile ; sh:class st:File ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path prov:hadPrimarySource ; sh:class st:File ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:aboutStudy ; sh:class st:Study ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path st:consolidatedAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path prov:generatedAtTime ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:consolidator ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:schemaVersion ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:collectionsCommit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] ,
@@ -203,7 +216,7 @@ st:SourceTableShape a sh:NodeShape ;
         [ sh:path st:tableNumber ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
         [ sh:path st:tableType ; sh:minCount 1 ; sh:maxCount 1 ;
           sh:in ( "main_soa" "continuation" "domain" "subsidiary" "track" "reference" ) ] ,
-        [ sh:path st:title ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
+        [ sh:path dct:title ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:purpose ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:trackLabel ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:firstPage ; sh:class st:Page ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
@@ -216,7 +229,7 @@ st:SourceActivityRowShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:rowPosition ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
-        [ sh:path st:inTable ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path dct:isPartOf ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:onPage ; sh:class st:Page ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:matchStatus ; sh:maxCount 1 ;
@@ -229,7 +242,7 @@ st:SourcePropertyRowShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:rowPosition ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
-        [ sh:path st:inTable ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path dct:isPartOf ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:onPage ; sh:class st:Page ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ,
         [ sh:path st:level ; sh:datatype xsd:integer ; sh:maxCount 1 ] ,
         [ sh:path st:propertyType ; sh:minCount 1 ; sh:maxCount 1 ;
@@ -242,14 +255,14 @@ st:SourceColumnShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:columnPosition ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
-        [ sh:path st:inTable ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path dct:isPartOf ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 st:SourceAnnotationShape a sh:NodeShape ;
     sh:targetClass st:SourceAnnotation ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:marker ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path st:inTable ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path dct:isPartOf ; sh:class st:SourceTable ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 st:SourceCellShape a sh:NodeShape ;
     sh:targetClass st:SourceCell ;
@@ -276,7 +289,7 @@ st:UnifiedActivityShape a sh:NodeShape ;
         [ sh:path st:matchStatus ; sh:minCount 1 ; sh:maxCount 1 ;
           sh:in ( "new" "exact" "fuzzy_auto" "fuzzy_cross_parent" "fuzzy_review" "decision" ) ] ,
         [ sh:path st:matchConfidence ; sh:datatype xsd:decimal ; sh:maxCount 1 ] ,
-        [ sh:path st:member ; sh:class st:SourceActivityRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ] .
+        [ sh:path prov:wasDerivedFrom ; sh:class st:SourceActivityRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ] .
 
 st:UnifiedPropertyShape a sh:NodeShape ;
     sh:targetClass st:UnifiedProperty ;
@@ -286,7 +299,7 @@ st:UnifiedPropertyShape a sh:NodeShape ;
         [ sh:path st:propertyType ; sh:minCount 1 ; sh:maxCount 1 ;
           sh:in ( "epoch" "period" "cycle" "visit" "study_day" "week" "timepoint" "window" "modality" "condition" "visit_attribute" "other" ) ] ,
         [ sh:path st:propertyName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path st:member ; sh:class st:SourcePropertyRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ] .
+        [ sh:path prov:wasDerivedFrom ; sh:class st:SourcePropertyRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ] .
 
 st:UnifiedColumnShape a sh:NodeShape ;
     sh:targetClass st:UnifiedColumn ;
@@ -296,7 +309,7 @@ st:UnifiedColumnShape a sh:NodeShape ;
         [ sh:path st:segment ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "main" "domain" "track" "subsidiary" ) ] ,
         [ sh:path st:populationTrack ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:propertyValue ; sh:class st:ColumnPropertyValue ; sh:nodeKind sh:IRI ] ,
-        [ sh:path st:member ; sh:class st:SourceColumn ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
+        [ sh:path prov:wasDerivedFrom ; sh:class st:SourceColumn ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
         [ sh:path st:withinColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] .
 
 st:ColumnPropertyValueShape a sh:NodeShape ;
@@ -330,7 +343,7 @@ st:UnifiedAnnotationShape a sh:NodeShape ;
         [ sh:path st:placeholderReason ; sh:maxCount 1 ; sh:in ( "redacted" "not_printed" "reviewer_note" ) ] ,
         [ sh:path st:reviewNote ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:annotationScope ; sh:maxCount 1 ; sh:in ( "table" ) ] ,
-        [ sh:path st:occurrence ; sh:class st:SourceAnnotation ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
+        [ sh:path prov:wasDerivedFrom ; sh:class st:SourceAnnotation ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
         [ sh:path st:refersToActivity ; sh:class st:UnifiedActivity ; sh:nodeKind sh:IRI ] ,
         [ sh:path st:refersToColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] ,
         [ sh:path st:refersToCell ; sh:class st:ConsolidatedCell ; sh:nodeKind sh:IRI ] ,
@@ -370,4 +383,4 @@ st:DecisionShape a sh:NodeShape ;
           sh:or ( [ sh:class st:SourceActivityRow ] [ sh:class st:UnifiedActivity ] [ sh:class st:UnifiedColumn ] ) ] ,
         [ sh:path st:reason ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:decidedByPerson ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
-        [ sh:path st:decidedAt ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] .
+        [ sh:path prov:endedAtTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] .

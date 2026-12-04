@@ -17,6 +17,11 @@ Match items come from visualize.build_matches_model, the function behind the con
 Round trip (consolidated JSON -> RDF -> JSON): every consolidated field is STORED (in the RDF), DERIVED (rebuilt on
 the way back) or OUT (not compared); a field on none of the lists stops canonical(). JSON ids are replaced by minted
 local ids on both sides.
+
+Vocabularies (B33, approach C): standard terms for provenance and document structure (PROV-O, Dublin Core terms,
+FaBiO, DoCO), st: for the SoA-specific classes and properties. Every node keeps its one st: class; File, Page,
+Transcription, SourceTable and Decision get standard types besides it. dct:isPartOf and prov:wasDerivedFrom are
+used on several classes; the subject's st: class tells the uses apart.
 """
 
 import json
@@ -37,6 +42,9 @@ from soa_tables.consolidation_corrections import corrections_path
 
 ST = Namespace(I.BASE + "terms/")
 PROV = Namespace("http://www.w3.org/ns/prov#")
+DCT = Namespace("http://purl.org/dc/terms/")
+FABIO = Namespace("http://purl.org/spar/fabio/")
+DOCO = Namespace("http://purl.org/spar/doco/")
 SHAPES = Path(config.REPO_ROOT) / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 HEX40 = re.compile(r"[0-9a-f]{40}")
 
@@ -160,7 +168,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
     m = I.file_iri(inp["sha256"])
     tiri = I.transcription_iri(m)
     ds = Dataset()
-    for prefix, ns in (("st", ST), ("prov", PROV), ("xsd", XSD),
+    for prefix, ns in (("st", ST), ("prov", PROV), ("dct", DCT), ("fabio", FABIO), ("doco", DOCO), ("xsd", XSD),
                        ("e", Namespace(tiri + "/")), ("page", Namespace(m + "/page/"))):
         ds.bind(prefix, ns)
     g = ds.graph(URIRef(tiri))
@@ -175,8 +183,9 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         p = inp["physical"][n]
         node = URIRef(I.page_iri(m, p))
         g.add((node, RDF.type, ST.Page))
+        g.add((node, RDF.type, FABIO.Page))
         g.add((node, ST.pageNumber, Literal(p)))
-        g.add((node, ST.inFile, URIRef(m)))
+        g.add((node, DCT.isPartOf, URIRef(m)))
         return node
 
     def add(s, p, o):
@@ -185,15 +194,18 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
     # file, study, transcription
     study = URIRef(I.study_iri(cons["protocol_id"]))
     add(URIRef(m), RDF.type, ST.File)
+    add(URIRef(m), RDF.type, PROV.Entity)
+    add(URIRef(m), RDF.type, FABIO.DigitalManifestation)
     add(URIRef(m), ST.sha256, _string(m.rsplit("/", 1)[1]))
     add(study, RDF.type, ST.Study)
-    add(study, ST.studyKey, _string(cons["protocol_id"]))
+    add(study, DCT.identifier, _string(cons["protocol_id"]))
     t_node = URIRef(tiri)
     meta = cons["consolidation_metadata"]
     add(t_node, RDF.type, ST.Transcription)
-    add(t_node, ST.ofFile, URIRef(m))
+    add(t_node, RDF.type, PROV.Entity)
+    add(t_node, PROV.hadPrimarySource, URIRef(m))
     add(t_node, ST.aboutStudy, study)
-    add(t_node, ST.consolidatedAt, _datetime(meta["consolidated_at"]))
+    add(t_node, PROV.generatedAtTime, _datetime(meta["consolidated_at"]))
     add(t_node, ST.consolidator, _string(meta["consolidator"]))
     add(t_node, ST.schemaVersion, _string(cons["schema_version"]))
     add(t_node, ST.collectionsCommit, _string(collections_commit))
@@ -214,9 +226,10 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         st = source_tables[t]
         tn = el(mt["table"])
         add(tn, RDF.type, ST.SourceTable)
+        add(tn, RDF.type, DOCO.Table)
         add(tn, ST.tableNumber, Literal(t))
         add(tn, ST.tableType, _string(st["table_type"]))
-        for key, term in (("table_title", ST.title), ("table_purpose", ST.purpose), ("track_label", ST.trackLabel)):
+        for key, term in (("table_title", DCT.title), ("table_purpose", ST.purpose), ("track_label", ST.trackLabel)):
             if st.get(key) is not None:
                 add(tn, term, _string(st[key]))
         add(tn, ST.firstPage, page(tm["page_start"]))
@@ -226,7 +239,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             node = el(mt["rows"][a["activity_id"]])
             add(node, RDF.type, ST.SourceActivityRow)
             add(node, ST.rowPosition, Literal(a["row_position"]))
-            add(node, ST.inTable, tn)
+            add(node, DCT.isPartOf, tn)
             add(node, ST.onPage, page(pages[(t, a["row_position"])]))
             add(node, ST.name, _string(a["activity_name"]))
             ref = ref_of_row.get((t, a["activity_id"]))
@@ -246,7 +259,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             node = el(mt["rows"][p["property_id"]])
             add(node, RDF.type, ST.SourcePropertyRow)
             add(node, ST.rowPosition, Literal(p["row_position"]))
-            add(node, ST.inTable, tn)
+            add(node, DCT.isPartOf, tn)
             if band[0] is not None:
                 add(node, ST.level, Literal(band[0]))
             add(node, ST.propertyType, _string(band[2]))
@@ -259,12 +272,12 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             node = el(mt["columns"][c["column_id"]])
             add(node, RDF.type, ST.SourceColumn)
             add(node, ST.columnPosition, Literal(c["column_position"]))
-            add(node, ST.inTable, tn)
+            add(node, DCT.isPartOf, tn)
         for a in r["annotations"]:
             node = el(mt["annotations"][a["annotation_id"]])
             add(node, RDF.type, ST.SourceAnnotation)
             add(node, ST.marker, _string(a["annotation_marker"]))
-            add(node, ST.inTable, tn)
+            add(node, DCT.isPartOf, tn)
         for c in r["activity_schedule"]:
             node = el(mt["cells"][(c["activity_id"], c["column_id"])])
             add(node, RDF.type, ST.SourceCell)
@@ -289,7 +302,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(node, ST.matchStatus, _string(ua["match_status"]))
         add(node, ST.matchConfidence, _decimal(ua["match_confidence"]))
         for ref in ua["source_refs"]:
-            add(node, ST.member, el(tables[ref["table_num"]]["rows"][ref["activity_id"]]))
+            add(node, PROV.wasDerivedFrom, el(tables[ref["table_num"]]["rows"][ref["activity_id"]]))
 
     # unified properties: members by consolidation's key (option C)
     members = I.unified_property_members(resolved)
@@ -301,7 +314,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(node, ST.propertyType, _string(p["property_type"]))
         add(node, ST.propertyName, _string(p["property_name"]))
         for t, _, prop_id in members[I.property_key(p)]:
-            add(node, ST.member, el(tables[t]["rows"][prop_id]))
+            add(node, PROV.wasDerivedFrom, el(tables[t]["rows"][prop_id]))
 
     # unified columns and their property values
     col_member = {}
@@ -326,7 +339,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
                 add(pnode, ST.propertyRow,
                     el(tables[c["source_columns"][0]["table_num"]]["rows"][pv["source_property_id"]]))
             for s in c["source_columns"]:
-                add(node, ST.member, el(tables[s["table_num"]]["columns"][s["column_id"]]))
+                add(node, PROV.wasDerivedFrom, el(tables[s["table_num"]]["columns"][s["column_id"]]))
                 col_member[(c["xcol_id"], s["table_num"])] = s["column_id"]
             for w in c.get("within", []):
                 add(node, ST.withinColumn, el(xm["columns"][w["xcol_id"]]))
@@ -357,7 +370,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             if key in an:
                 add(node, term, _string(an[key]))
         for o in an["source_occurrences"]:
-            add(node, ST.occurrence, el(tables[o["table_num"]]["annotations"][o["annotation_id"]]))
+            add(node, PROV.wasDerivedFrom, el(tables[o["table_num"]]["annotations"][o["annotation_id"]]))
         for x in an["referenced_xacts"]:
             add(node, ST.refersToActivity, el(xm["activities"][x]))
         for x in an["referenced_xcols"]:
@@ -399,6 +412,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
     for e in (doc["corrections"] if doc else []):
         node = el(minted["decisions"][e["id"]])
         add(node, RDF.type, ST.Decision)
+        add(node, RDF.type, PROV.Activity)
         add(node, ST.op, _string(e["op"]))
         src, tgt = e["source"], e["target"]
         if e["op"] == "within":
@@ -417,7 +431,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         if "by" in e:
             add(node, ST.decidedByPerson, _string(e["by"]))
         if "at" in e:
-            add(node, ST.decidedAt, _datetime(e["at"]))
+            add(node, PROV.endedAtTime, _datetime(e["at"]))
     return ds
 
 
@@ -513,7 +527,7 @@ def graph_to_json(ds: Dataset) -> dict:
     rows = {}
     for s in of_type(ST.SourceActivityRow):
         dec = opt(s, ST.matchDecision)
-        rows[s] = {"table": table_num[one(s, ST.inTable)], "row_position": int(one(s, ST.rowPosition)),
+        rows[s] = {"table": table_num[one(s, DCT.isPartOf)], "row_position": int(one(s, ST.rowPosition)),
                    "name": str(one(s, ST.name)), "status": val(opt(s, ST.matchStatus)),
                    "confidence": num(opt(s, ST.matchConfidence)), "decision": dec}
     decisions = {s: {"op": str(one(s, ST.op)), "source": one(s, ST.decisionSource),
@@ -527,7 +541,7 @@ def graph_to_json(ds: Dataset) -> dict:
     ua_of_row = {}
     ua_members = {}
     for u in uas:
-        ms = sorted(g.objects(u, ST.member), key=lambda r: (rank[rows[r]["table"]], rows[r]["row_position"]))
+        ms = sorted(g.objects(u, PROV.wasDerivedFrom), key=lambda r: (rank[rows[r]["table"]], rows[r]["row_position"]))
         ua_members[u] = ms
         for r in ms:
             ua_of_row[r] = u
@@ -590,7 +604,7 @@ def graph_to_json(ds: Dataset) -> dict:
     bands = {}
     for s in of_type(ST.SourcePropertyRow):
         level = opt(s, ST.level)
-        bands.setdefault(table_num[one(s, ST.inTable)], []).append(
+        bands.setdefault(table_num[one(s, DCT.isPartOf)], []).append(
             (int(one(s, ST.hierarchyPosition)), {"hierarchical_level": val(level),
                                                  "property_name": str(one(s, ST.propertyName)),
                                                  "property_type": str(one(s, ST.propertyType))}))
@@ -602,7 +616,7 @@ def graph_to_json(ds: Dataset) -> dict:
         track = opt(s, ST.trackLabel)
         source_tables.append({
             "table_id": lid(s), "table_num": t, "table_type": table_types[t],
-            "table_title": str(one(s, ST.title)), "table_purpose": str(one(s, ST.purpose)),
+            "table_title": str(one(s, DCT.title)), "table_purpose": str(one(s, ST.purpose)),
             "track_label": None if track is None else str(track),
             "property_hierarchy": [b for _, b in positions],
             **({"refines": sorted(table_refines[t], key=_sort_key)} if t in table_refines else {})})
@@ -617,7 +631,7 @@ def graph_to_json(ds: Dataset) -> dict:
     # unified columns: segments in order of their first column, columns in order of their anchor
     # 'within': st:withinColumn is the fact, the Decision with op 'within' names it; the two must agree
     ucols = of_type(ST.UnifiedColumn)
-    ucol_of_member = {m: s for s in ucols for m in g.objects(s, ST.member)}
+    ucol_of_member = {m: s for s in ucols for m in g.objects(s, PROV.wasDerivedFrom)}
     within_decision = {(ucol_of_member[e["source"]], e["target"]): d
                        for d, e in decisions.items() if e["op"] == "within"}
     stated = {(s, o) for s in ucols for o in g.objects(s, ST.withinColumn)}
@@ -631,10 +645,10 @@ def graph_to_json(ds: Dataset) -> dict:
 
     columns = []
     for s in ucols:
-        sources = sorted(({"table_id": I.table_id(table_num[one(c, ST.inTable)]),
-                           "table_num": table_num[one(c, ST.inTable)], "column_id": lid(c),
+        sources = sorted(({"table_id": I.table_id(table_num[one(c, DCT.isPartOf)]),
+                           "table_num": table_num[one(c, DCT.isPartOf)], "column_id": lid(c),
                            "column_position": int(one(c, ST.columnPosition))}
-                          for c in g.objects(s, ST.member)), key=lambda c: (c["table_num"], c["column_position"]))
+                          for c in g.objects(s, PROV.wasDerivedFrom)), key=lambda c: (c["table_num"], c["column_position"]))
         values = sorted(g.objects(s, ST.propertyValue), key=lambda v: int(one(v, ST.position)))
         if [int(one(v, ST.position)) for v in values] != list(range(1, len(values) + 1)):
             raise ValueError(f"{lid(s)}: property value positions not 1..n")
@@ -669,8 +683,8 @@ def graph_to_json(ds: Dataset) -> dict:
     # unified annotations
     annotations = []
     for s in of_type(ST.UnifiedAnnotation):
-        occ = sorted(({"table_num": table_num[one(o, ST.inTable)], "marker": str(one(o, ST.marker)),
-                       "annotation_id": lid(o)} for o in g.objects(s, ST.occurrence)), key=_sort_key)
+        occ = sorted(({"table_num": table_num[one(o, DCT.isPartOf)], "marker": str(one(o, ST.marker)),
+                       "annotation_id": lid(o)} for o in g.objects(s, PROV.wasDerivedFrom)), key=_sort_key)
         refs = sorted(g.objects(s, ST.documentReference), key=lambda d: int(one(d, ST.position)))
         doc_refs = [{"kind": str(one(d, ST.referenceKind)), "target": str(one(d, ST.target)),
                      **({"table_num": int(opt(d, ST.tableNumber))} if opt(d, ST.tableNumber) is not None else {})}
@@ -692,9 +706,9 @@ def graph_to_json(ds: Dataset) -> dict:
             **({"document_references": doc_refs} if doc_refs else {})})
 
     return {
-        "protocol_id": str(one(study, ST.studyKey)),
+        "protocol_id": str(one(study, DCT.identifier)),
         "schema_version": str(one(t_node, ST.schemaVersion)),
-        "consolidation_metadata": {"consolidated_at": str(one(t_node, ST.consolidatedAt)),
+        "consolidation_metadata": {"consolidated_at": str(one(t_node, PROV.generatedAtTime)),
                                    "consolidator": str(one(t_node, ST.consolidator)),
                                    "source_tables": source_tables},
         "property_hierarchy": sorted(properties, key=_sort_key),

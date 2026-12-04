@@ -9,6 +9,8 @@ Per protocol with a consolidated JSON in the collections (the fixtures hold no f
   P4 open / total matches in the graph = the consolidated page's (visualize.build_matches_model) = review_stats
   P5 every activity row has one page, inside its table's page range; property rows have none
   P9 every Page is the physical page pages.json gives for the document page (rows' source_page, tables' range)
+  P10 standard vocabularies (B33): no retired st: term in the graph; every File, Page, Transcription, SourceTable and
+      Decision carries its added type(s), and no other node does
 P8, per collection: every protocol folder without a consolidated JSON has an excluded_reason in studies_protocols.xlsx.
 The commits pinned on the transcription are fixed strings here; rdf.build_trig reads them from git.
 Step 5 (section at the end): register.csv at the collections repo root, and the committed TriG per protocol.
@@ -132,7 +134,7 @@ def test_p5_every_activity_row_has_one_page_in_its_table_range(case):
     assert rows
     for row in rows:
         pages = list(g.objects(row, ST.onPage))
-        table = g.value(row, ST.inTable)
+        table = g.value(row, R.DCT.isPartOf)
         assert len(pages) == 1, row
         assert number(g.value(table, ST.firstPage)) <= number(pages[0]) <= number(g.value(table, ST.lastPage)), row
     assert [row for row in g.subjects(RDF.type, ST.SourcePropertyRow) if list(g.objects(row, ST.onPage))] == []
@@ -152,7 +154,7 @@ def test_p9_pages_are_the_physical_pages_of_pages_json(case):
 
     source_page = R.row_pages(inp["resolved"], inp["extractions"])
     for row in g.subjects(RDF.type, ST.SourceActivityRow):
-        t = int(g.value(g.value(row, ST.inTable), ST.tableNumber))
+        t = int(g.value(g.value(row, R.DCT.isPartOf), ST.tableNumber))
         key = (t, int(g.value(row, ST.rowPosition)))
         assert number(g.value(row, ST.onPage)) == physical[source_page[key]], row
     tables = {int(g.value(t, ST.tableNumber)): t for t in g.subjects(RDF.type, ST.SourceTable)}
@@ -160,6 +162,28 @@ def test_p9_pages_are_the_physical_pages_of_pages_json(case):
         tm = r["table_metadata"]
         assert number(g.value(tables[tm["table_number"]], ST.firstPage)) == physical[tm["page_start"]]
         assert number(g.value(tables[tm["table_number"]], ST.lastPage)) == physical[tm["page_end"]]
+
+
+# B33: retired st: properties, and the standard types added to an st: class (documents/rdf-interface.md)
+RETIRED = ("inFile", "inTable", "studyKey", "ofFile", "consolidatedAt", "title", "member", "occurrence", "decidedAt")
+ADDED_TYPES = {ST.File: {R.PROV.Entity, R.FABIO.DigitalManifestation}, ST.Page: {R.FABIO.Page},
+               ST.Transcription: {R.PROV.Entity}, ST.SourceTable: {R.DOCO.Table}, ST.Decision: {R.PROV.Activity}}
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_p10_standard_vocabularies(case):
+    _, ds, _, _ = built(case[2])
+    g = R.transcription_graph(ds)
+    for t in RETIRED:
+        assert not any(ST[t] in triple for triple in g), t
+    added = set().union(*ADDED_TYPES.values())
+    for cls, types in ADDED_TYPES.items():
+        nodes = set(g.subjects(RDF.type, cls))
+        assert nodes or cls == ST.Decision, cls
+        for n in nodes:
+            assert set(g.objects(n, RDF.type)) == {cls} | types, n
+    owners = {n for cls in ADDED_TYPES for n in g.subjects(RDF.type, cls)}
+    assert {n for n, _, o in g.triples((None, RDF.type, None)) if o in added} == owners
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
@@ -176,7 +200,7 @@ def test_decisions_equal_the_sidecar(case):
         assert str(g.value(node, ST.op)) == e["op"]
         assert str(g.value(node, ST.reason)) == e["reason"]
         assert str(g.value(node, ST.decidedByPerson)) == e["by"]
-        assert str(g.value(node, ST.decidedAt)) == e["at"]
+        assert str(g.value(node, R.PROV.endedAtTime)) == e["at"]
 
 
 # ---------------------------------------------------------------- P8 per collection
@@ -237,10 +261,10 @@ def test_numbers_and_datetimes_keep_their_lexical_form():
     g = ds.graph(rdflib.URIRef("https://example.org/g"))
     s = rdflib.URIRef("https://example.org/s")
     g.add((s, ST.score, R._decimal(0.8666666666666667)))
-    g.add((s, ST.decidedAt, R._datetime("2026-10-04T08:20:00Z")))
+    g.add((s, R.PROV.endedAtTime, R._datetime("2026-10-04T08:20:00Z")))
     back = R.transcription_graph(R.parse_trig(R.to_trig(ds)))
     assert float(back.value(s, ST.score).toPython()) == 0.8666666666666667
-    assert str(back.value(s, ST.decidedAt)) == "2026-10-04T08:20:00Z"
+    assert str(back.value(s, R.PROV.endedAtTime)) == "2026-10-04T08:20:00Z"
 
 
 def test_collections_commit_needs_tracked_unchanged_inputs(tmp_path):
@@ -374,7 +398,7 @@ def test_committed_trig_equals_a_fresh_build(trig):
 def test_committed_trig_file_is_the_registered_file_of_record(trig):
     g = R.transcription_graph(R.parse_trig(trig.read_text(encoding="utf-8")))
     key = (trig.parents[4].name, trig.parents[2].name)
-    assert str(g.value(g.identifier, ST.ofFile)) == register_by_key()[key]["file_iri"]
+    assert str(g.value(g.identifier, R.PROV.hadPrimarySource)) == register_by_key()[key]["file_iri"]
 
 
 @pytest.mark.parametrize("trig", TRIGS, ids=TRIG_IDS)

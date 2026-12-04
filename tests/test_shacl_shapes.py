@@ -19,7 +19,13 @@ from rdflib import RDF, RDFS, Graph, Namespace  # noqa: E402
 SHAPES_FILE = Path(__file__).resolve().parents[1] / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 ST = Namespace("https://kerfors.github.io/soa-tables/id/terms/")
 SH = Namespace("http://www.w3.org/ns/shacl#")
-SHARED_ROW_PROPERTIES = (ST.rowPosition, ST.inTable, ST.onPage)
+PROV = Namespace("http://www.w3.org/ns/prov#")
+DCT = Namespace("http://purl.org/dc/terms/")
+SHARED_ROW_PROPERTIES = (ST.rowPosition, DCT.isPartOf, ST.onPage)
+# B33: the st: properties replaced by standard terms; none may occur again (documents/rdf-interface.md, Changes)
+RETIRED = ("inFile", "inTable", "studyKey", "ofFile", "consolidatedAt", "title", "member", "occurrence", "decidedAt")
+STANDARD_PATHS = {PROV.wasDerivedFrom, PROV.hadPrimarySource, PROV.generatedAtTime, PROV.endedAtTime,
+                  DCT.isPartOf, DCT.identifier, DCT.title}
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +64,14 @@ def test_every_property_used_is_declared_and_every_declared_property_used(shapes
     used_st = {p for p in used if str(p).startswith(str(ST))}
     assert used_st - declared == set(), "used in a shape, not declared"
     assert declared - used_st == set(), "declared, used in no shape"
-    assert used - used_st == {rdflib.URIRef("http://www.w3.org/ns/prov#wasDerivedFrom")}
+    assert used - used_st == STANDARD_PATHS
+
+
+def test_no_retired_st_term_in_the_shapes_file(shapes):
+    text = SHAPES_FILE.read_text(encoding="utf-8")
+    for t in RETIRED:
+        assert f"st:{t} " not in text and f"st:{t};" not in text and f"{ST}{t}>" not in text, t
+        assert not any(ST[t] in triple for triple in shapes), t
 
 
 def test_sh_class_names_declared_classes_only(shapes):
@@ -94,21 +107,24 @@ def test_row_shapes_agree_on_shared_properties(shapes):
 PREFIXES = """\
 @prefix st: <https://kerfors.github.io/soa-tables/id/terms/> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix fabio: <http://purl.org/spar/fabio/> .
+@prefix doco: <http://purl.org/spar/doco/> .
 @prefix : <https://kerfors.github.io/soa-tables/id/sha256/aa/soa-tables-v1/> .
 @prefix f: <https://kerfors.github.io/soa-tables/id/sha256/> .
 """
 
 VALID = {
-    "file": 'f:aa a st:File ; st:sha256 "' + "a" * 64 + '" .',
-    "page": ":p3 a st:Page ; st:pageNumber 3 ; st:inFile f:aa .",
-    "t01": ':t01 a st:SourceTable ; st:tableNumber 1 ; st:tableType "main_soa" ; st:firstPage :p3 ; st:lastPage :p3 .',
-    "t02": ':t02 a st:SourceTable ; st:tableNumber 2 ; st:tableType "track" ; st:firstPage :p3 ; st:lastPage :p3 .',
-    "row1": (':t01-r001 a st:SourceActivityRow ; st:name "Vital signs" ; st:rowPosition 1 ; st:inTable :t01 ;'
+    "file": 'f:aa a st:File , prov:Entity , fabio:DigitalManifestation ; st:sha256 "' + "a" * 64 + '" .',
+    "page": ":p3 a st:Page , fabio:Page ; st:pageNumber 3 ; dct:isPartOf f:aa .",
+    "t01": ':t01 a st:SourceTable , doco:Table ; st:tableNumber 1 ; st:tableType "main_soa" ; st:firstPage :p3 ; st:lastPage :p3 .',
+    "t02": ':t02 a st:SourceTable , doco:Table ; st:tableNumber 2 ; st:tableType "track" ; st:firstPage :p3 ; st:lastPage :p3 .',
+    "row1": (':t01-r001 a st:SourceActivityRow ; st:name "Vital signs" ; st:rowPosition 1 ; dct:isPartOf :t01 ;'
              ' st:onPage :p3 ; st:matchStatus "exact" .'),
-    "row2": ':t02-r001 a st:SourceActivityRow ; st:name "Vital signs, weight" ; st:rowPosition 1 ; st:inTable :t02 ; st:onPage :p3 .',
+    "row2": ':t02-r001 a st:SourceActivityRow ; st:name "Vital signs, weight" ; st:rowPosition 1 ; dct:isPartOf :t02 ; st:onPage :p3 .',
     "ua": (':u-t01-r001 a st:UnifiedActivity ; st:name "Vital signs" ; st:hierarchyLevel 0 ; st:displayOrder 1 ;'
-           ' st:isSectionHeader false ; st:parentName "" ; st:matchStatus "exact" ; st:member :t01-r001 .'),
-    "decision": ':decision-ccorr-001 a st:Decision ; st:op "keep" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .',
+           ' st:isSectionHeader false ; st:parentName "" ; st:matchStatus "exact" ; prov:wasDerivedFrom :t01-r001 .'),
+    "decision": ':decision-ccorr-001 a st:Decision , prov:Activity ; st:op "keep" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .',
     "match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 , :t02-r001 ; st:matchKind "separate" ;'
               ' st:reviewStatus "decided" ; st:decidedBy :decision-ccorr-001 .'),
 }
@@ -131,7 +147,7 @@ def test_valid_graph_conforms(shapes):
 
 
 def test_property_row_without_page_conforms(shapes):
-    data = graph(extra=(':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; st:inTable :t01 ;'
+    data = graph(extra=(':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; dct:isPartOf :t01 ;'
                         ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'))
     assert validate(shapes, data) == (True, set())
 
@@ -144,11 +160,11 @@ def test_table_level_refines_conforms(shapes):
 
 WITHIN = {
     "t02": ':t02 a st:SourceTable ; st:tableNumber 2 ; st:tableType "subsidiary" ; st:firstPage :p3 ; st:lastPage :p3 .',
-    "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; st:inTable :t01 .\n'
-             ':t02-c002 a st:SourceColumn ; st:columnPosition 2 ; st:inTable :t02 .\n'
-             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1" ; st:segment "main" ; st:member :t01-c004 .\n'
+    "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; dct:isPartOf :t01 .\n'
+             ':t02-c002 a st:SourceColumn ; st:columnPosition 2 ; dct:isPartOf :t02 .\n'
+             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1" ; st:segment "main" ; prov:wasDerivedFrom :t01-c004 .\n'
              ':u-t02-c002 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1 / SOI" ; st:segment "subsidiary" ;'
-             ' st:member :t02-c002 ; st:withinColumn :u-t01-c004 .'),
+             ' prov:wasDerivedFrom :t02-c002 ; st:withinColumn :u-t01-c004 .'),
     "decision2": ':decision-ccorr-002 a st:Decision ; st:op "within" ; st:decisionSource :t02-c002 ; st:decisionTarget :u-t01-c004 .',
 }
 
@@ -165,10 +181,10 @@ def test_within_column_to_a_source_column_fails(shapes):
 
 
 PROPERTY_VALUE = {
-    "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; st:inTable :t01 .\n'
+    "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; dct:isPartOf :t01 .\n'
              ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Screening" ; st:segment "main" ;'
-             ' st:member :t01-c004 ; st:propertyValue :u-t01-c004-r003 .'),
-    "prow": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; st:inTable :t01 ;'
+             ' prov:wasDerivedFrom :t01-c004 ; st:propertyValue :u-t01-c004-r003 .'),
+    "prow": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; dct:isPartOf :t01 ;'
              ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'),
     "pv": (':u-t01-c004-r003 a st:ColumnPropertyValue ; st:position 1 ; st:level 1 ; st:propertyType "epoch" ;'
            ' st:propertyName "Epoch" ; st:value "Screening" ; st:propertyRow :t01-r003 .'),
@@ -198,7 +214,7 @@ BROKEN = {
         {"decision": ':decision-ccorr-001 a st:Decision ; st:op "drop" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .'},
         (ST.op, SH.InConstraintComponent)),
     "match status not in list": (
-        {"row1": (':t01-r001 a st:SourceActivityRow ; st:name "Vital signs" ; st:rowPosition 1 ; st:inTable :t01 ;'
+        {"row1": (':t01-r001 a st:SourceActivityRow ; st:name "Vital signs" ; st:rowPosition 1 ; dct:isPartOf :t01 ;'
                   ' st:onPage :p3 ; st:matchStatus "wrong" .')},
         (ST.matchStatus, SH.InConstraintComponent)),
     "sha256 not 64 hex": (
@@ -212,21 +228,24 @@ BROKEN = {
         {"decision": ':decision-ccorr-001 a st:Decision ; st:op "keep" ; st:decisionSource :u-t01-r001 ; st:decisionTarget :t01-r001 .'},
         (ST.decisionSource, SH.OrConstraintComponent)),
     "row without page": (
-        {"extra": ':t09-r001 a st:SourceActivityRow ; st:name "ECG" ; st:rowPosition 1 ; st:inTable :t01 .'},
+        {"extra": ':t09-r001 a st:SourceActivityRow ; st:name "ECG" ; st:rowPosition 1 ; dct:isPartOf :t01 .'},
         (ST.onPage, SH.MinCountConstraintComponent)),
     "row without printed name": (
-        {"row2": ':t02-r001 a st:SourceActivityRow ; st:rowPosition 1 ; st:inTable :t02 ; st:onPage :p3 .'},
+        {"row2": ':t02-r001 a st:SourceActivityRow ; st:rowPosition 1 ; dct:isPartOf :t02 ; st:onPage :p3 .'},
         (ST.name, SH.MinCountConstraintComponent)),
+    "retired st: term (closed)": (
+        {"extra": ":t01-r001 st:inTable :t01 ."},
+        (ST.inTable, SH.ClosedConstraintComponent)),
     "property outside the shape (closed)": (
         {"extra": ":t01-r001 st:somethingElse 1 ."},
         (ST.somethingElse, SH.ClosedConstraintComponent)),
     "activity property on a property row (closed)": (
-        {"extra": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; st:inTable :t01 ; st:onPage :p3 ;'
+        {"extra": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; dct:isPartOf :t01 ; st:onPage :p3 ;'
                    ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 ; st:matchStatus "new" .')},
         (ST.matchStatus, SH.ClosedConstraintComponent)),
     "unified activity without parent name": (
         {"ua": (':u-t01-r001 a st:UnifiedActivity ; st:name "Vital signs" ; st:hierarchyLevel 0 ; st:displayOrder 1 ;'
-                ' st:isSectionHeader false ; st:matchStatus "exact" ; st:member :t01-r001 .')},
+                ' st:isSectionHeader false ; st:matchStatus "exact" ; prov:wasDerivedFrom :t01-r001 .')},
         (ST.parentName, SH.MinCountConstraintComponent)),
     "match kind not in list": (
         {"match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 , :t02-r001 ; st:matchKind "near_match" ;'
