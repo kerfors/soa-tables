@@ -168,7 +168,9 @@ if (iri.startsWith(BASE + "terms/")) {
   const out = store.query(`SELECT ?p ?o WHERE { GRAPH <urn:shapes> { <${iri}> ?p ?o } } ORDER BY ?p`);
   if (!out.length) {
     done(short(iri), "Term", `<p>No term <code>${esc(iri)}</code> in the vocabulary${atCommit}
-      (<a href="${shapesAt(termCommit)}">soa-tables-facts.shacl.ttl</a>).${current}</p>`);
+      (<a href="${shapesAt(termCommit)}">soa-tables-facts.shacl.ttl</a>).${current}</p>
+      <p class="note">A retired term and what replaced it are listed under
+      <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md#changes">Changes</a> in rdf-interface.md.</p>`);
     throw new Error("stop");
   }
   const used = store.query(`PREFIX sh: <http://www.w3.org/ns/shacl#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
