@@ -58,7 +58,7 @@ and document structure use standard terms (next section). `{B}` is `https://kerf
 permanent base for instances and `st:` terms.
 
 Literals: strings are plain literals; non-integer numbers `xsd:decimal` (exact); dateTimes as written, not normalised.
-Values from a closed list are plain strings checked with `sh:in`, as in the JSON Schemas.
+Values from a closed list are concepts (next section but one).
 
 ## Vocabularies
 
@@ -87,8 +87,31 @@ Split by role (B33):
 
 Kept as `st:` on purpose: `name` (no `rdfs:label`), `aboutStudy` (`dct:subject` is too loose), `purpose`,
 `firstPage` / `lastPage` / `onPage`, the build pins and `decidedByPerson` (literals for now), and all SoA structure,
-matching, review status and references. Values from closed lists stay plain strings with `sh:in`; SKOS concept
-schemes for them are a later step (backlog).
+matching, review status and references.
+
+## Closed lists: SKOS concept schemes
+
+A value from a closed list is a concept, not a string (B54). Each list is a `skos:ConceptScheme` in the shapes file;
+a concept's IRI is `st:{Scheme}-{value}`, its `skos:notation` is the value in the JSON, with `skos:prefLabel`,
+`skos:definition` and `skos:inScheme`. The shapes check the value with `sh:in` of the concept IRIs. Property and
+scheme point at each other with `rdfs:seeAlso`. The lists equal the JSON Schema enums (a test checks it).
+The TriG files hold the concept IRIs only; the labels are in the vocabulary (the shapes file).
+
+| Property | Scheme | Values |
+|---|---|---|
+| `st:tableType` | `st:TableType` | main_soa, continuation, domain, subsidiary, track, reference |
+| `st:matchStatus` | `st:MatchStatus` | new, exact, fuzzy_auto, fuzzy_cross_parent, fuzzy_review, decision |
+| `st:propertyType` | `st:PropertyType` | epoch, period, cycle, visit, study_day, week, timepoint, window, modality, condition, visit_attribute, other |
+| `st:segment` | `st:Segment` | main, domain, track, subsidiary |
+| `st:annotationType` | `st:AnnotationType` | footnote, legend, abbreviation, source_note, continuation_note, placeholder |
+| `st:placeholderReason` | `st:PlaceholderReason` | redacted, not_printed, reviewer_note |
+| `st:annotationScope` | `st:AnnotationScope` | table |
+| `st:referenceKind` | `st:ReferenceKind` | section, appendix, attachment, table, figure |
+| `st:matchKind` | `st:MatchKind` | merged, split, separate |
+| `st:reviewStatus` | `st:ReviewStatus` | decided, open |
+| `st:op` | `st:DecisionOp` | keep, split, merge, refines, within |
+
+No mapping to outside vocabularies (transcript, not interpretation); `skos:closeMatch` can be added later.
 
 ## Changes
 
@@ -96,6 +119,8 @@ Change policy for `st:` terms: no term is removed or renamed silently. A change 
 stays for one release marked `owl:deprecated true` with `dct:isReplacedBy` its successor. The `codeCommit` pin on a
 graph tells which shapes file it was built against.
 
+- 2026-12-04, B54: SKOS concept schemes. The objects of the 11 closed-list properties (table above) change from plain
+  strings to concept IRIs; the properties stay. Done in place, before any release and before anything read the values.
 - 2026-12-04, B33: standard vocabularies. Retired, before anything read them: `st:inFile`, `st:inTable` (now
   `dct:isPartOf`), `st:studyKey` (`dct:identifier`), `st:ofFile` (`prov:hadPrimarySource`), `st:consolidatedAt`
   (`prov:generatedAtTime`), `st:title` (`dct:title`), `st:member`, `st:occurrence` (`prov:wasDerivedFrom`),
@@ -157,8 +182,9 @@ Per-protocol TriG files are published in the collections repository beside the o
 `tools/review_cycle.py rebuild`) loads every TriG listed in `register.csv` into Oxigraph (WebAssembly, version pinned
 from jsdelivr) and runs SPARQL in the browser. Its example queries are `schemas/rdf/queries/*.rq`, one per question a
 consumer asks; they match inside `GRAPH ?g { … }`, so they give the same rows in any store whatever its default graph.
-`tests/test_sparql_page.py` parses them, checks the page embeds them, and runs them with rdflib on the collections
-checkout.
+The page also embeds the vocabulary (the shapes file) and loads it as graph `<urn:vocabulary>`; queries 04 and 05 take
+a concept's `skos:notation` from there. `tests/test_sparql_page.py` parses the queries, checks the page embeds them and
+the vocabulary, and runs them with rdflib on the collections checkout.
 
 ## Resolving IRIs
 
@@ -166,6 +192,7 @@ The soa-tables Pages site has no file under `id/`, so GitHub Pages answers every
 renders the resource in the browser: a study IRI is found by `study_iri` in `register.csv`, every other instance IRI
 by the `file_iri` it starts with; the page loads that one TriG into Oxigraph and shows the types, the properties
 (IRIs link onwards), what refers to the resource, and for a Page the rendered image from the published SoA excerpt.
-`{B}terms/…` IRIs are rendered from the shapes file on main (label, comment, the shapes that use the term). An
+`{B}terms/…` IRIs are rendered from the shapes file on main (label, comment, the shapes that use the term; for a
+concept, the shapes that allow it; for a concept scheme, its concepts). An
 excluded protocol shows its reason. The HTTP status stays 404: the page is for people; programs read the TriG or use
 `sparql.html`. `tests/test_resolver_page.py` checks the routing rule against every TriG.

@@ -22,6 +22,9 @@ Vocabularies (B33, approach C): standard terms for provenance and document struc
 FaBiO, DoCO), st: for the SoA-specific classes and properties. Every node keeps its one st: class; File, Page,
 Transcription, SourceTable and Decision get standard types besides it. dct:isPartOf and prov:wasDerivedFrom are
 used on several classes; the subject's st: class tells the uses apart.
+
+Closed lists (B54): a value from a closed list is a concept of a SKOS concept scheme in the shapes file,
+st:{Scheme}-{value} (SCHEMES); its skos:notation is the value in the JSON. graph_to_json reads it back from the IRI.
 """
 
 import json
@@ -47,6 +50,13 @@ FABIO = Namespace("http://purl.org/spar/fabio/")
 DOCO = Namespace("http://purl.org/spar/doco/")
 SHAPES = Path(config.REPO_ROOT) / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 HEX40 = re.compile(r"[0-9a-f]{40}")
+# B54: property -> its concept scheme (shapes file, "concept schemes")
+SCHEMES = {
+    ST.tableType: "TableType", ST.matchStatus: "MatchStatus", ST.propertyType: "PropertyType",
+    ST.segment: "Segment", ST.annotationType: "AnnotationType", ST.placeholderReason: "PlaceholderReason",
+    ST.annotationScope: "AnnotationScope", ST.referenceKind: "ReferenceKind", ST.matchKind: "MatchKind",
+    ST.reviewStatus: "ReviewStatus", ST.op: "DecisionOp",
+}
 
 
 # =============================================================================
@@ -155,6 +165,11 @@ def _string(s: str) -> Literal:
     return Literal(s)
 
 
+def _concept(term: URIRef, value: str) -> URIRef:
+    """A value from a closed list as its concept (B54): st:{Scheme}-{value}."""
+    return ST[f"{SCHEMES[term]}-{value}"]
+
+
 def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Dataset:
     """One protocol's facts as a Dataset with one named graph (the transcription)."""
     for name, value in (("collections_commit", collections_commit), ("code_commit", code_commit)):
@@ -228,7 +243,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(tn, RDF.type, ST.SourceTable)
         add(tn, RDF.type, DOCO.Table)
         add(tn, ST.tableNumber, Literal(t))
-        add(tn, ST.tableType, _string(st["table_type"]))
+        add(tn, ST.tableType, _concept(ST.tableType, st["table_type"]))
         for key, term in (("table_title", DCT.title), ("table_purpose", ST.purpose), ("track_label", ST.trackLabel)):
             if st.get(key) is not None:
                 add(tn, term, _string(st[key]))
@@ -244,7 +259,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             add(node, ST.name, _string(a["activity_name"]))
             ref = ref_of_row.get((t, a["activity_id"]))
             if ref is not None:
-                add(node, ST.matchStatus, _string(ref["match_status"]))
+                add(node, ST.matchStatus, _concept(ST.matchStatus, ref["match_status"]))
                 add(node, ST.matchConfidence, _decimal(ref["match_confidence"]))
                 if "decision" in ref:
                     add(node, ST.matchDecision, decision(ref))
@@ -262,7 +277,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             add(node, DCT.isPartOf, tn)
             if band[0] is not None:
                 add(node, ST.level, Literal(band[0]))
-            add(node, ST.propertyType, _string(band[2]))
+            add(node, ST.propertyType, _concept(ST.propertyType, band[2]))
             add(node, ST.propertyName, _string(band[1]))
             add(node, ST.hierarchyPosition, Literal(bands.index(band) + 1))
         if len(bands) != len(r["schedule_properties"]):
@@ -299,7 +314,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(node, ST.isSectionHeader, Literal(ua["is_section_header"]))
         if "is_redacted" in ua:
             add(node, ST.isRedacted, Literal(ua["is_redacted"]))
-        add(node, ST.matchStatus, _string(ua["match_status"]))
+        add(node, ST.matchStatus, _concept(ST.matchStatus, ua["match_status"]))
         add(node, ST.matchConfidence, _decimal(ua["match_confidence"]))
         for ref in ua["source_refs"]:
             add(node, PROV.wasDerivedFrom, el(tables[ref["table_num"]]["rows"][ref["activity_id"]]))
@@ -311,7 +326,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(node, RDF.type, ST.UnifiedProperty)
         if p.get("hierarchical_level") is not None:
             add(node, ST.level, Literal(p["hierarchical_level"]))
-        add(node, ST.propertyType, _string(p["property_type"]))
+        add(node, ST.propertyType, _concept(ST.propertyType, p["property_type"]))
         add(node, ST.propertyName, _string(p["property_name"]))
         for t, _, prop_id in members[I.property_key(p)]:
             add(node, PROV.wasDerivedFrom, el(tables[t]["rows"][prop_id]))
@@ -323,7 +338,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             node = el(xm["columns"][c["xcol_id"]])
             add(node, RDF.type, ST.UnifiedColumn)
             add(node, ST.compositeLabel, _string(c["composite_label"]))
-            add(node, ST.segment, _string(c["segment"]))
+            add(node, ST.segment, _concept(ST.segment, c["segment"]))
             if c.get("population_track") is not None:
                 add(node, ST.populationTrack, _string(c["population_track"]))
             for n, pv in enumerate(c["property_values"], 1):
@@ -333,7 +348,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
                 add(pnode, ST.position, Literal(n))
                 if pv.get("level") is not None:
                     add(pnode, ST.level, Literal(pv["level"]))
-                add(pnode, ST.propertyType, _string(pv["property_type"]))
+                add(pnode, ST.propertyType, _concept(ST.propertyType, pv["property_type"]))
                 add(pnode, ST.propertyName, _string(pv["property_name"]))
                 add(pnode, ST.value, _string(pv["value"]))
                 add(pnode, ST.propertyRow,
@@ -363,12 +378,12 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
     for an in cons["unified_annotations"]:
         node = el(xm["annotations"][an["xannot_id"]])
         add(node, RDF.type, ST.UnifiedAnnotation)
-        add(node, ST.annotationType, _string(an["annotation_type"]))
+        add(node, ST.annotationType, _concept(ST.annotationType, an["annotation_type"]))
         add(node, ST.text, _string(an["annotation_text"]))
         for key, term in (("placeholder_reason", ST.placeholderReason), ("review_note", ST.reviewNote),
                           ("annotation_scope", ST.annotationScope)):
             if key in an:
-                add(node, term, _string(an[key]))
+                add(node, term, _concept(term, an[key]) if term in SCHEMES else _string(an[key]))
         for o in an["source_occurrences"]:
             add(node, PROV.wasDerivedFrom, el(tables[o["table_num"]]["annotations"][o["annotation_id"]]))
         for x in an["referenced_xacts"]:
@@ -384,7 +399,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             add(node, ST.documentReference, dnode)
             add(dnode, RDF.type, ST.DocumentReference)
             add(dnode, ST.position, Literal(n))
-            add(dnode, ST.referenceKind, _string(ref["kind"]))
+            add(dnode, ST.referenceKind, _concept(ST.referenceKind, ref["kind"]))
             add(dnode, ST.target, _string(ref["target"]))
             if "table_num" in ref:
                 add(dnode, ST.tableNumber, Literal(ref["table_num"]))
@@ -398,10 +413,10 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         add(node, RDF.type, ST.Match)
         add(node, ST.matchedRow, row_iri(item["source"]))
         add(node, ST.matchedRow, row_iri(item["target"]))
-        add(node, ST.matchKind, _string(item["kind"]))
+        add(node, ST.matchKind, _concept(ST.matchKind, item["kind"]))
         if item["score"] is not None:
             add(node, ST.score, _decimal(item["score"]))
-        add(node, ST.reviewStatus, _string("decided" if item["decision"] else "open"))
+        add(node, ST.reviewStatus, _concept(ST.reviewStatus, "decided" if item["decision"] else "open"))
         if item["decision"]:
             add(node, ST.decidedBy, decision(item))
     ua_of_row = {(ref["table_num"], ref["activity_id"]): ua["xact_id"]
@@ -413,7 +428,7 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
         node = el(minted["decisions"][e["id"]])
         add(node, RDF.type, ST.Decision)
         add(node, RDF.type, PROV.Activity)
-        add(node, ST.op, _string(e["op"]))
+        add(node, ST.op, _concept(ST.op, e["op"]))
         src, tgt = e["source"], e["target"]
         if e["op"] == "within":
             add(node, ST.decisionSource, el(tables[src["table_number"]]["columns"][
@@ -482,10 +497,24 @@ def processing_order(table_types: dict) -> list:
                   key=lambda t: (table_types[t] != "main_soa", t))
 
 
+def _notations(g: rdflib.Graph) -> rdflib.Graph:
+    """The graph with each concept (B54) replaced by its notation, the value in the JSON. A value that is not a
+    concept of its property's scheme stops."""
+    out = rdflib.Graph(identifier=g.identifier)
+    for s, p, o in g:
+        if p in SCHEMES:
+            prefix = f"{ST}{SCHEMES[p]}-"
+            if not isinstance(o, URIRef) or not str(o).startswith(prefix):
+                raise ValueError(f"{s} {p}: {o!r} is not a concept of st:{SCHEMES[p]}")
+            o = Literal(str(o)[len(prefix):])
+        out.add((s, p, o))
+    return out
+
+
 def graph_to_json(ds: Dataset) -> dict:
     """Rebuild the canonical consolidated JSON from one transcription graph: STORED fields read, DERIVED fields
     computed. Ids are the minted local ids; the shape is canonical() 's."""
-    g = transcription_graph(ds)
+    g = _notations(transcription_graph(ds))
     tiri = str(g.identifier)
     prefix = tiri + "/"
 

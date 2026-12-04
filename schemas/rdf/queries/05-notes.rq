@@ -2,13 +2,14 @@
 PREFIX st: <https://kerfors.github.io/soa-tables/id/terms/>
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SELECT ?marker ?type ?text ?refers ?target ?label
 WHERE {
   VALUES ?key { "NCT01797120" }
   GRAPH ?g {
     ?tr a st:Transcription ; st:aboutStudy ?study .
     ?study dct:identifier ?key .
-    ?note a st:UnifiedAnnotation ; st:annotationType ?type .
+    ?note a st:UnifiedAnnotation ; st:annotationType ?typeC .
     OPTIONAL { ?note st:text ?text }
     OPTIONAL { ?note prov:wasDerivedFrom/st:marker ?marker }
     OPTIONAL {
@@ -21,5 +22,7 @@ WHERE {
       OPTIONAL { ?target st:name|st:compositeLabel|st:propertyName|st:target ?label }
     }
   }
+  # the annotation type is a concept: its notation from the vocabulary
+  GRAPH <urn:vocabulary> { ?typeC skos:notation ?type }
 }
 ORDER BY ?marker ?refers ?label

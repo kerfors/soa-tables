@@ -117,16 +117,16 @@ PREFIXES = """\
 VALID = {
     "file": 'f:aa a st:File , prov:Entity , fabio:DigitalManifestation ; st:sha256 "' + "a" * 64 + '" .',
     "page": ":p3 a st:Page , fabio:Page ; st:pageNumber 3 ; dct:isPartOf f:aa .",
-    "t01": ':t01 a st:SourceTable , doco:Table ; st:tableNumber 1 ; st:tableType "main_soa" ; st:firstPage :p3 ; st:lastPage :p3 .',
-    "t02": ':t02 a st:SourceTable , doco:Table ; st:tableNumber 2 ; st:tableType "track" ; st:firstPage :p3 ; st:lastPage :p3 .',
+    "t01": ':t01 a st:SourceTable , doco:Table ; st:tableNumber 1 ; st:tableType st:TableType-main_soa ; st:firstPage :p3 ; st:lastPage :p3 .',
+    "t02": ':t02 a st:SourceTable , doco:Table ; st:tableNumber 2 ; st:tableType st:TableType-track ; st:firstPage :p3 ; st:lastPage :p3 .',
     "row1": (':t01-r001 a st:SourceActivityRow ; st:name "Vital signs" ; st:rowPosition 1 ; dct:isPartOf :t01 ;'
-             ' st:onPage :p3 ; st:matchStatus "exact" .'),
+             ' st:onPage :p3 ; st:matchStatus st:MatchStatus-exact .'),
     "row2": ':t02-r001 a st:SourceActivityRow ; st:name "Vital signs, weight" ; st:rowPosition 1 ; dct:isPartOf :t02 ; st:onPage :p3 .',
     "ua": (':u-t01-r001 a st:UnifiedActivity ; st:name "Vital signs" ; st:hierarchyLevel 0 ; st:displayOrder 1 ;'
-           ' st:isSectionHeader false ; st:parentName "" ; st:matchStatus "exact" ; prov:wasDerivedFrom :t01-r001 .'),
-    "decision": ':decision-ccorr-001 a st:Decision , prov:Activity ; st:op "keep" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .',
-    "match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 , :t02-r001 ; st:matchKind "separate" ;'
-              ' st:reviewStatus "decided" ; st:decidedBy :decision-ccorr-001 .'),
+           ' st:isSectionHeader false ; st:parentName "" ; st:matchStatus st:MatchStatus-exact ; prov:wasDerivedFrom :t01-r001 .'),
+    "decision": ':decision-ccorr-001 a st:Decision , prov:Activity ; st:op st:DecisionOp-keep ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .',
+    "match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 , :t02-r001 ; st:matchKind st:MatchKind-separate ;'
+              ' st:reviewStatus st:ReviewStatus-decided ; st:decidedBy :decision-ccorr-001 .'),
 }
 
 
@@ -148,24 +148,24 @@ def test_valid_graph_conforms(shapes):
 
 def test_property_row_without_page_conforms(shapes):
     data = graph(extra=(':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; dct:isPartOf :t01 ;'
-                        ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'))
+                        ' st:propertyType st:PropertyType-epoch ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'))
     assert validate(shapes, data) == (True, set())
 
 
 def test_table_level_refines_conforms(shapes):
-    data = graph(decision=':decision-ccorr-001 a st:Decision ; st:op "refines" ; st:decisionSource :t02 ;'
+    data = graph(decision=':decision-ccorr-001 a st:Decision ; st:op st:DecisionOp-refines ; st:decisionSource :t02 ;'
                           ' st:decisionTarget :u-t01-r001 .')
     assert validate(shapes, data) == (True, set())
 
 
 WITHIN = {
-    "t02": ':t02 a st:SourceTable ; st:tableNumber 2 ; st:tableType "subsidiary" ; st:firstPage :p3 ; st:lastPage :p3 .',
+    "t02": ':t02 a st:SourceTable ; st:tableNumber 2 ; st:tableType st:TableType-subsidiary ; st:firstPage :p3 ; st:lastPage :p3 .',
     "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; dct:isPartOf :t01 .\n'
              ':t02-c002 a st:SourceColumn ; st:columnPosition 2 ; dct:isPartOf :t02 .\n'
-             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1" ; st:segment "main" ; prov:wasDerivedFrom :t01-c004 .\n'
-             ':u-t02-c002 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1 / SOI" ; st:segment "subsidiary" ;'
+             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1" ; st:segment st:Segment-main ; prov:wasDerivedFrom :t01-c004 .\n'
+             ':u-t02-c002 a st:UnifiedColumn ; st:compositeLabel "Cycle 1 / D1 / SOI" ; st:segment st:Segment-subsidiary ;'
              ' prov:wasDerivedFrom :t02-c002 ; st:withinColumn :u-t01-c004 .'),
-    "decision2": ':decision-ccorr-002 a st:Decision ; st:op "within" ; st:decisionSource :t02-c002 ; st:decisionTarget :u-t01-c004 .',
+    "decision2": ':decision-ccorr-002 a st:Decision ; st:op st:DecisionOp-within ; st:decisionSource :t02-c002 ; st:decisionTarget :u-t01-c004 .',
 }
 
 
@@ -182,11 +182,11 @@ def test_within_column_to_a_source_column_fails(shapes):
 
 PROPERTY_VALUE = {
     "cols": (':t01-c004 a st:SourceColumn ; st:columnPosition 4 ; dct:isPartOf :t01 .\n'
-             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Screening" ; st:segment "main" ;'
+             ':u-t01-c004 a st:UnifiedColumn ; st:compositeLabel "Screening" ; st:segment st:Segment-main ;'
              ' prov:wasDerivedFrom :t01-c004 ; st:propertyValue :u-t01-c004-r003 .'),
     "prow": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; dct:isPartOf :t01 ;'
-             ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'),
-    "pv": (':u-t01-c004-r003 a st:ColumnPropertyValue ; st:position 1 ; st:level 1 ; st:propertyType "epoch" ;'
+             ' st:propertyType st:PropertyType-epoch ; st:propertyName "Epoch" ; st:hierarchyPosition 1 .'),
+    "pv": (':u-t01-c004-r003 a st:ColumnPropertyValue ; st:position 1 ; st:level 1 ; st:propertyType st:PropertyType-epoch ;'
            ' st:propertyName "Epoch" ; st:value "Screening" ; st:propertyRow :t01-r003 .'),
 }
 
@@ -211,21 +211,21 @@ def test_column_property_value_row_is_a_property_row(shapes):
 
 BROKEN = {
     "op not in list": (
-        {"decision": ':decision-ccorr-001 a st:Decision ; st:op "drop" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .'},
+        {"decision": ':decision-ccorr-001 a st:Decision ; st:op st:DecisionOp-drop ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .'},
         (ST.op, SH.InConstraintComponent)),
     "match status not in list": (
         {"row1": (':t01-r001 a st:SourceActivityRow ; st:name "Vital signs" ; st:rowPosition 1 ; dct:isPartOf :t01 ;'
-                  ' st:onPage :p3 ; st:matchStatus "wrong" .')},
+                  ' st:onPage :p3 ; st:matchStatus st:MatchStatus-wrong .')},
         (ST.matchStatus, SH.InConstraintComponent)),
     "sha256 not 64 hex": (
         {"file": 'f:aa a st:File ; st:sha256 "xyz" .'},
         (ST.sha256, SH.PatternConstraintComponent)),
     "match with one row": (
-        {"match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 ; st:matchKind "separate" ;'
-                   ' st:reviewStatus "decided" ; st:decidedBy :decision-ccorr-001 .')},
+        {"match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 ; st:matchKind st:MatchKind-separate ;'
+                   ' st:reviewStatus st:ReviewStatus-decided ; st:decidedBy :decision-ccorr-001 .')},
         (ST.matchedRow, SH.MinCountConstraintComponent)),
     "decision source is a unified activity": (
-        {"decision": ':decision-ccorr-001 a st:Decision ; st:op "keep" ; st:decisionSource :u-t01-r001 ; st:decisionTarget :t01-r001 .'},
+        {"decision": ':decision-ccorr-001 a st:Decision ; st:op st:DecisionOp-keep ; st:decisionSource :u-t01-r001 ; st:decisionTarget :t01-r001 .'},
         (ST.decisionSource, SH.OrConstraintComponent)),
     "row without page": (
         {"extra": ':t09-r001 a st:SourceActivityRow ; st:name "ECG" ; st:rowPosition 1 ; dct:isPartOf :t01 .'},
@@ -241,16 +241,19 @@ BROKEN = {
         (ST.somethingElse, SH.ClosedConstraintComponent)),
     "activity property on a property row (closed)": (
         {"extra": (':t01-r003 a st:SourcePropertyRow ; st:rowPosition 3 ; dct:isPartOf :t01 ; st:onPage :p3 ;'
-                   ' st:propertyType "epoch" ; st:propertyName "Epoch" ; st:hierarchyPosition 1 ; st:matchStatus "new" .')},
+                   ' st:propertyType st:PropertyType-epoch ; st:propertyName "Epoch" ; st:hierarchyPosition 1 ; st:matchStatus st:MatchStatus-new .')},
         (ST.matchStatus, SH.ClosedConstraintComponent)),
     "unified activity without parent name": (
         {"ua": (':u-t01-r001 a st:UnifiedActivity ; st:name "Vital signs" ; st:hierarchyLevel 0 ; st:displayOrder 1 ;'
-                ' st:isSectionHeader false ; st:matchStatus "exact" ; prov:wasDerivedFrom :t01-r001 .')},
+                ' st:isSectionHeader false ; st:matchStatus st:MatchStatus-exact ; prov:wasDerivedFrom :t01-r001 .')},
         (ST.parentName, SH.MinCountConstraintComponent)),
     "match kind not in list": (
-        {"match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 , :t02-r001 ; st:matchKind "near_match" ;'
-                   ' st:reviewStatus "decided" ; st:decidedBy :decision-ccorr-001 .')},
+        {"match": (':match-t01-r001--t02-r001 a st:Match ; st:matchedRow :t01-r001 , :t02-r001 ; st:matchKind st:MatchKind-near_match ;'
+                   ' st:reviewStatus st:ReviewStatus-decided ; st:decidedBy :decision-ccorr-001 .')},
         (ST.matchKind, SH.InConstraintComponent)),
+    "closed-list value as a plain string (B54)": (
+        {"decision": ':decision-ccorr-001 a st:Decision , prov:Activity ; st:op "keep" ; st:decisionSource :t02-r001 ; st:decisionTarget :t01-r001 .'},
+        (ST.op, SH.InConstraintComponent)),
 }
 
 

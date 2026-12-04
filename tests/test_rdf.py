@@ -119,7 +119,7 @@ def test_p4_open_matches_equal_the_page(case):
     status = [str(o) for o in R.transcription_graph(ds).objects(None, ST.reviewStatus)]
     page = (sum(1 for i in inp["items"] if not i["decision"]), len(inp["items"]))
     stats = inp["consolidated"]["consolidation_metadata"]["review_stats"]
-    assert (status.count("open"), len(status)) == page == (stats["open"], stats["total"])
+    assert (status.count(str(ST["ReviewStatus-open"])), len(status)) == page == (stats["open"], stats["total"])
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
@@ -197,7 +197,7 @@ def test_decisions_equal_the_sidecar(case):
     m = str(g.identifier).rsplit("/", 1)[0]
     for e in doc["corrections"]:
         node = rdflib.URIRef(I.element_iri(m, minted["decisions"][e["id"]]))
-        assert str(g.value(node, ST.op)) == e["op"]
+        assert g.value(node, ST.op) == ST[f"DecisionOp-{e['op']}"]
         assert str(g.value(node, ST.reason)) == e["reason"]
         assert str(g.value(node, ST.decidedByPerson)) == e["by"]
         assert str(g.value(node, R.PROV.endedAtTime)) == e["at"]

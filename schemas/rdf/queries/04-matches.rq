@@ -2,17 +2,21 @@
 PREFIX st: <https://kerfors.github.io/soa-tables/id/terms/>
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SELECT ?studyKey ?status ?kind ?score ?nameA ?nameB ?op ?reason
 WHERE {
   GRAPH ?g {
     ?tr a st:Transcription ; st:aboutStudy/dct:identifier ?studyKey .
-    ?m a st:Match ; st:matchKind ?kind ; st:reviewStatus ?status ;
+    ?m a st:Match ; st:matchKind ?kindC ; st:reviewStatus ?statusC ;
        st:matchedRow ?a, ?b .
     FILTER (STR(?a) < STR(?b))
     OPTIONAL { ?a st:name ?nameA }
     OPTIONAL { ?b st:name ?nameB }
     OPTIONAL { ?m st:score ?score }
-    OPTIONAL { ?m st:decidedBy ?d . ?d st:op ?op . OPTIONAL { ?d st:reason ?reason } }
+    OPTIONAL { ?m st:decidedBy ?d . ?d st:op ?opC . OPTIONAL { ?d st:reason ?reason }
+               GRAPH <urn:vocabulary> { ?opC skos:notation ?op } }
   }
+  # the values of the closed lists are concepts: their notation from the vocabulary
+  GRAPH <urn:vocabulary> { ?kindC skos:notation ?kind . ?statusC skos:notation ?status }
 }
 ORDER BY ?studyKey DESC(?status) ?nameA

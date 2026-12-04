@@ -6,8 +6,11 @@ reads register.csv, fetches every protocol's TriG and loads it into an
 in-browser Oxigraph store (WebAssembly, pinned from jsdelivr), with the
 example queries in an editor. The example queries are the .rq files in
 schemas/rdf/queries/, embedded in the page; tests/test_sparql_page.py runs
-the same files with rdflib. The page holds no data and no timestamp: it
-changes only when the queries, the template or the Oxigraph version change.
+the same files with rdflib. The vocabulary (the shapes file: terms, shapes and
+the concept schemes of B54) is embedded too and loaded as graph
+<urn:vocabulary>, so queries can show a concept's skos:notation. The page holds
+no data and no timestamp: it changes only when the queries, the vocabulary, the
+template or the Oxigraph version change.
 """
 
 import json
@@ -18,6 +21,8 @@ from . import config
 OXIGRAPH_VERSION = "0.5.13"
 QUERIES_DIR = config.REPO_ROOT / "schemas" / "rdf" / "queries"
 TEMPLATE = config.PKG_DIR / "sparql_page.template.html"
+VOCABULARY = config.REPO_ROOT / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
+VOCABULARY_GRAPH = "urn:vocabulary"
 
 
 def load_queries() -> list:
@@ -37,9 +42,12 @@ def load_queries() -> list:
 def generate_sparql_page_html() -> str:
     """Build the page HTML from the template, the queries and the pinned Oxigraph version."""
     queries_json = json.dumps(load_queries(), ensure_ascii=False, indent=1).replace("</", "<\\/")
+    vocabulary_json = json.dumps(VOCABULARY.read_text(encoding="utf-8"), ensure_ascii=False).replace("</", "<\\/")
     return (TEMPLATE.read_text(encoding="utf-8")
             .replace("__OXIGRAPH_VERSION__", OXIGRAPH_VERSION)
-            .replace("__QUERIES_JSON__", queries_json))
+            .replace("__QUERIES_JSON__", queries_json)
+            .replace("__VOCABULARY_GRAPH__", VOCABULARY_GRAPH)
+            .replace("__VOCABULARY_JSON__", vocabulary_json))
 
 
 class SparqlPageStep(PipelineStepBase):

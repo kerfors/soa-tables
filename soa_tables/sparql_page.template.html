@@ -29,6 +29,8 @@
   <p>The page reads <a href="register.csv">register.csv</a>, fetches every protocol's TriG file from this site and
      loads them into <a href="https://github.com/oxigraph/oxigraph">Oxigraph</a> (WebAssembly). Queries run in your
      browser. Each protocol is one named graph, so the example queries match inside <code>GRAPH ?g { &hellip; }</code>.
+     The vocabulary (terms, shapes and concept schemes) is loaded as graph <code>&lt;__VOCABULARY_GRAPH__&gt;</code>; a value
+     from a closed list is a concept, and queries take its <code>skos:notation</code> from there.
      Terms: <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.</p>
 
   <div id="status">Loading&hellip;</div>
@@ -49,12 +51,14 @@
 import init, * as ox from "https://cdn.jsdelivr.net/npm/oxigraph@__OXIGRAPH_VERSION__/web.js";
 
 const QUERIES = __QUERIES_JSON__;
+const VOCABULARY = __VOCABULARY_JSON__;
 const PREFIXES = [
   ["st:", "https://kerfors.github.io/soa-tables/id/terms/"],
   ["prov:", "http://www.w3.org/ns/prov#"],
   ["dct:", "http://purl.org/dc/terms/"],
   ["fabio:", "http://purl.org/spar/fabio/"],
   ["doco:", "http://purl.org/spar/doco/"],
+  ["skos:", "http://www.w3.org/2004/02/skos/core#"],
   ["xsd:", "http://www.w3.org/2001/XMLSchema#"],
   ["id:", "https://kerfors.github.io/soa-tables/id/"],
 ];
@@ -124,6 +128,7 @@ const texts = await Promise.all(register.map(async (r) => {
 }));
 const t1 = performance.now();
 for (const s of texts) store.load(s, { format: "application/trig" });
+store.load(VOCABULARY, { format: "text/turtle", to_graph_name: ox.namedNode("__VOCABULARY_GRAPH__") });
 const t2 = performance.now();
 const mb = texts.reduce((a, s) => a + s.length, 0) / 1e6;
 $("status").textContent = `Loaded ${register.length} protocols (${mb.toFixed(1)} MB TriG), ${store.size.toLocaleString("en")} quads. ` +

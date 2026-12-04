@@ -51,6 +51,7 @@ const PREFIXES = [
   ["rdf:", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"],
   ["rdfs:", "http://www.w3.org/2000/01/rdf-schema#"],
   ["sh:", "http://www.w3.org/ns/shacl#"],
+  ["skos:", "http://www.w3.org/2004/02/skos/core#"],
   ["xsd:", "http://www.w3.org/2001/XMLSchema#"],
   ["id:", BASE],
 ];
@@ -108,7 +109,9 @@ const store = new ox.Store();
 store.load(await get(SHAPES), { format: "text/turtle", to_graph_name: ox.namedNode("urn:shapes") });
 const termLabel = new Map(), termComment = new Map();
 for (const b of store.query(`PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-  SELECT ?t ?l ?c WHERE { GRAPH <urn:shapes> { ?t rdfs:label ?l OPTIONAL { ?t rdfs:comment ?c } } }`)) {
+  PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+  SELECT ?t ?l ?c WHERE { GRAPH <urn:shapes> { ?t rdfs:label|skos:prefLabel ?l
+    OPTIONAL { ?t rdfs:comment|skos:definition ?c } } }`)) {
   termLabel.set(b.get("t").value, b.get("l").value);
   if (b.get("c")) termComment.set(b.get("t").value, b.get("c").value);
 }
@@ -152,9 +155,15 @@ if (iri.startsWith(BASE + "terms/")) {
     SELECT DISTINCT ?cls ?how WHERE { GRAPH <urn:shapes> {
       { ?shape sh:targetClass ?cls ; sh:property/sh:path <${iri}> . BIND("property of" AS ?how) }
       UNION { ?shape sh:targetClass ?cls ; sh:property [ sh:path ?p ; sh:class <${iri}> ] . BIND("value of a property of" AS ?how) }
+      UNION { ?shape sh:targetClass ?cls ; sh:property [ sh:path ?p ; sh:in/rdf:rest*/rdf:first <${iri}> ] . BIND("allowed value of a property of" AS ?how) }
     } } ORDER BY ?how ?cls`);
+  const concepts = store.query(`PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+    SELECT ?c ?n ?l ?d WHERE { GRAPH <urn:shapes> { ?c skos:inScheme <${iri}> ; skos:notation ?n ; skos:prefLabel ?l
+      OPTIONAL { ?c skos:definition ?d } } } ORDER BY ?n`);
   done(short(iri), esc(termLabel.get(iri) || "") + " &mdash; term of the soa-tables vocabulary",
     `<h2>Definition</h2>` + propertyTable(out.map((b) => [termCell(b.get("p").value), objectCell(b.get("o"))]), ["property", "value"]) +
+    (concepts.length ? `<h2>Concepts</h2>` + propertyTable(concepts.map((b) => [termCell(b.get("c").value), esc(b.get("n").value),
+      esc(b.get("l").value), esc(b.get("d") ? b.get("d").value : "")]), ["concept", "notation", "label", "definition"]) : "") +
     `<h2>Used in the shapes</h2>` + propertyTable(used.map((b) => [esc(b.get("how").value), objectCell(b.get("cls"))]), ["how", "class"]) +
     `<p class="note">From <a href="${SHAPES}">schemas/rdf/soa-tables-facts.shacl.ttl</a> on main. Terms:
       <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.</p>`);

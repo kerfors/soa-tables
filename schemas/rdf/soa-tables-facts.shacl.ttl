@@ -14,8 +14,9 @@
 #   data or the shapes graph.
 # - Numbers that are not integers are xsd:decimal (exact round trip; rdflib
 #   writes xsd:double with 7 digits).
-# - Values from a closed list are plain strings with sh:in, as in the JSON
-#   Schemas the consolidated JSON follows.
+# - Values from a closed list are concepts of a SKOS concept scheme (B54):
+#   IRI st:{Scheme}-{value}, checked with sh:in of IRIs; skos:notation is the
+#   value in the JSON Schemas the consolidated JSON follows.
 #
 # Vocabularies (B33, approach C: split by role):
 # - Standard terms for provenance and document structure, emitted directly so
@@ -41,6 +42,7 @@
 @prefix dct:  <http://purl.org/dc/terms/> .
 @prefix fabio: <http://purl.org/spar/fabio/> .
 @prefix doco: <http://purl.org/spar/doco/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -103,7 +105,7 @@ st:codeCommit        a rdf:Property ; rdfs:label "code commit" ; rdfs:comment "T
 
 # tables, rows, columns, annotations, cells
 st:tableNumber       a rdf:Property ; rdfs:label "table number" .
-st:tableType         a rdf:Property ; rdfs:label "table type" .
+st:tableType         a rdf:Property ; rdfs:label "table type" ; rdfs:seeAlso st:TableType .
 st:purpose           a rdf:Property ; rdfs:label "purpose" ; rdfs:comment "table_purpose: prose written by the extraction model." .
 st:trackLabel        a rdf:Property ; rdfs:label "track label" .
 st:firstPage         a rdf:Property ; rdfs:label "first page" .
@@ -119,11 +121,11 @@ st:value             a rdf:Property ; rdfs:label "value" .
 
 # properties (header bands)
 st:level             a rdf:Property ; rdfs:label "level" ; rdfs:comment "hierarchical_level; absent where the band has none." .
-st:propertyType      a rdf:Property ; rdfs:label "property type" .
+st:propertyType      a rdf:Property ; rdfs:label "property type" ; rdfs:seeAlso st:PropertyType .
 st:propertyName      a rdf:Property ; rdfs:label "property name" .
 
 # matching
-st:matchStatus       a rdf:Property ; rdfs:label "match status" .
+st:matchStatus       a rdf:Property ; rdfs:label "match status" ; rdfs:seeAlso st:MatchStatus .
 st:matchConfidence   a rdf:Property ; rdfs:label "match confidence" .
 st:matchDecision     a rdf:Property ; rdfs:label "match decision" ; rdfs:comment "The decision that placed this row in its unified activity." .
 
@@ -137,7 +139,7 @@ st:qualifiedKey      a rdf:Property ; rdfs:label "qualified key" .
 st:isSectionHeader   a rdf:Property ; rdfs:label "is section header" .
 st:isRedacted        a rdf:Property ; rdfs:label "is redacted" .
 st:compositeLabel    a rdf:Property ; rdfs:label "composite label" .
-st:segment           a rdf:Property ; rdfs:label "segment" .
+st:segment           a rdf:Property ; rdfs:label "segment" ; rdfs:seeAlso st:Segment .
 st:populationTrack   a rdf:Property ; rdfs:label "population track" .
 st:propertyValue     a rdf:Property ; rdfs:label "property value" .
 st:position          a rdf:Property ; rdfs:label "position" ; rdfs:comment "Position within the item that holds it, from 1." .
@@ -147,32 +149,306 @@ st:propertyRow       a rdf:Property ; rdfs:label "property row" ; rdfs:comment "
 st:activity          a rdf:Property ; rdfs:label "activity" .
 
 # annotations
-st:annotationType    a rdf:Property ; rdfs:label "annotation type" .
+st:annotationType    a rdf:Property ; rdfs:label "annotation type" ; rdfs:seeAlso st:AnnotationType .
 st:text              a rdf:Property ; rdfs:label "text" .
-st:placeholderReason a rdf:Property ; rdfs:label "placeholder reason" .
+st:placeholderReason a rdf:Property ; rdfs:label "placeholder reason" ; rdfs:seeAlso st:PlaceholderReason .
 st:reviewNote        a rdf:Property ; rdfs:label "review note" .
-st:annotationScope   a rdf:Property ; rdfs:label "annotation scope" .
+st:annotationScope   a rdf:Property ; rdfs:label "annotation scope" ; rdfs:seeAlso st:AnnotationScope .
 st:refersToActivity  a rdf:Property ; rdfs:label "refers to activity" .
 st:refersToColumn    a rdf:Property ; rdfs:label "refers to column" .
 st:refersToCell      a rdf:Property ; rdfs:label "refers to cell" .
 st:refersToProperty  a rdf:Property ; rdfs:label "refers to property" .
 st:documentReference a rdf:Property ; rdfs:label "document reference" .
-st:referenceKind     a rdf:Property ; rdfs:label "reference kind" .
+st:referenceKind     a rdf:Property ; rdfs:label "reference kind" ; rdfs:seeAlso st:ReferenceKind .
 st:target            a rdf:Property ; rdfs:label "target" ; rdfs:comment "The reference as printed (section number, appendix name, ...)." .
 
 # review
 st:matchedRow        a rdf:Property ; rdfs:label "matched row" .
-st:matchKind         a rdf:Property ; rdfs:label "match kind" ; rdfs:comment "merged, split or separate (near match kept apart), as visualize.build_matches_model names them." .
+st:matchKind         a rdf:Property ; rdfs:label "match kind" ; rdfs:comment "merged, split or separate (near match kept apart), as visualize.build_matches_model names them." ; rdfs:seeAlso st:MatchKind .
 st:score             a rdf:Property ; rdfs:label "score" .
-st:reviewStatus      a rdf:Property ; rdfs:label "review status" ; rdfs:comment "decided or open, computed by visualize.build_matches_model (the function behind the page's 'n open of N')." .
+st:reviewStatus      a rdf:Property ; rdfs:label "review status" ; rdfs:comment "decided or open, computed by visualize.build_matches_model (the function behind the page's 'n open of N')." ; rdfs:seeAlso st:ReviewStatus .
 st:decidedBy         a rdf:Property ; rdfs:label "decided by" .
-st:op                a rdf:Property ; rdfs:label "op" .
+st:op                a rdf:Property ; rdfs:label "op" ; rdfs:seeAlso st:DecisionOp .
 st:decisionSource    a rdf:Property ; rdfs:label "decision source" .
 st:decisionTarget    a rdf:Property ; rdfs:label "decision target" ; rdfs:comment "For op refines, the unified activity refined; for op within, the main unified column; for keep, split and merge, the source row the sidecar names." .
 st:reason            a rdf:Property ; rdfs:label "reason" .
 st:decidedByPerson   a rdf:Property ; rdfs:label "decided by person" .
 st:withinColumn      a rdf:Property ; rdfs:label "within column" ;
     rdfs:comment "This subsidiary unified column is a timepoint taken within the visit of the object, a main unified column, as stated by a 'within' entry of the consolidation corrections sidecar (that Decision is the provenance). Never derived from header text; a column without it is unknown." .
+
+# ============================================================== concept schemes
+#
+# One skos:ConceptScheme per closed list (B54). Concept IRI st:{Scheme}-{value};
+# skos:notation is the value in the JSON (the round trip reads it from the IRI).
+# The lists equal the JSON Schema enums (checked by a test); DecisionOp is the
+# consolidation-corrections schema's op list.
+
+st:TableType a skos:ConceptScheme ; rdfs:label "Table type" ;
+    rdfs:comment "A printed table's role in the protocol (extraction schema table_type)." ;
+    rdfs:seeAlso st:tableType ;
+    skos:hasTopConcept
+        st:TableType-main_soa ,
+        st:TableType-continuation ,
+        st:TableType-domain ,
+        st:TableType-subsidiary ,
+        st:TableType-track ,
+        st:TableType-reference .
+st:TableType-main_soa a skos:Concept ; skos:inScheme st:TableType ;
+    skos:notation "main_soa" ; skos:prefLabel "main SoA" ;
+    skos:definition "The primary schedule table." .
+st:TableType-continuation a skos:Concept ; skos:inScheme st:TableType ;
+    skos:notation "continuation" ; skos:prefLabel "continuation" ;
+    skos:definition "The same table split across pages." .
+st:TableType-domain a skos:Concept ; skos:inScheme st:TableType ;
+    skos:notation "domain" ; skos:prefLabel "domain" ;
+    skos:definition "Same column structure as the main SoA, a different activity category (e.g. lab, non-lab, PK)." .
+st:TableType-subsidiary a skos:Concept ; skos:inScheme st:TableType ;
+    skos:notation "subsidiary" ; skos:prefLabel "subsidiary" ;
+    skos:definition "A different column structure giving finer timing for a subset of activities." .
+st:TableType-track a skos:Concept ; skos:inScheme st:TableType ;
+    skos:notation "track" ; skos:prefLabel "track" ;
+    skos:definition "A branch only some participants take (sub-population, cohort, sub-study, responders, a later phase only some enter). A schedule every participant passes through is the main SoA." .
+st:TableType-reference a skos:Concept ; skos:inScheme st:TableType ;
+    skos:notation "reference" ; skos:prefLabel "reference" ;
+    skos:definition "Rows that key to nothing in the schedule (e.g. a specification-only table)." .
+
+st:MatchStatus a skos:ConceptScheme ; rdfs:label "Match status" ;
+    rdfs:comment "How a source row came to its unified activity; on a unified activity, the status of the last source row added to it." ;
+    rdfs:seeAlso st:matchStatus ;
+    skos:hasTopConcept
+        st:MatchStatus-new ,
+        st:MatchStatus-exact ,
+        st:MatchStatus-fuzzy_auto ,
+        st:MatchStatus-fuzzy_cross_parent ,
+        st:MatchStatus-fuzzy_review ,
+        st:MatchStatus-decision .
+st:MatchStatus-new a skos:Concept ; skos:inScheme st:MatchStatus ;
+    skos:notation "new" ; skos:prefLabel "new" ;
+    skos:definition "The row created the unified activity: no match was found." .
+st:MatchStatus-exact a skos:Concept ; skos:inScheme st:MatchStatus ;
+    skos:notation "exact" ; skos:prefLabel "exact" ;
+    skos:definition "Same parent and name, or same name, as a unified activity from another table." .
+st:MatchStatus-fuzzy_auto a skos:Concept ; skos:inScheme st:MatchStatus ;
+    skos:notation "fuzzy_auto" ; skos:prefLabel "fuzzy, automatic" ;
+    skos:definition "A similar name under the same parent, at or above the automatic threshold: merged." .
+st:MatchStatus-fuzzy_cross_parent a skos:Concept ; skos:inScheme st:MatchStatus ;
+    skos:notation "fuzzy_cross_parent" ; skos:prefLabel "fuzzy, across parents" ;
+    skos:definition "A similar name under a different parent, at or above the stricter cross-parent threshold: merged." .
+st:MatchStatus-fuzzy_review a skos:Concept ; skos:inScheme st:MatchStatus ;
+    skos:notation "fuzzy_review" ; skos:prefLabel "fuzzy, for review" ;
+    skos:definition "A similar name under the same parent, below the automatic threshold: not merged, recorded as a near match." .
+st:MatchStatus-decision a skos:Concept ; skos:inScheme st:MatchStatus ;
+    skos:notation "decision" ; skos:prefLabel "decision" ;
+    skos:definition "Joined by a merge entry of the consolidation corrections sidecar." .
+
+st:PropertyType a skos:ConceptScheme ; rdfs:label "Property type" ;
+    rdfs:comment "What a header band row gives: a domain classification any clinical trial expert would agree on, not a USDM or CDISC mapping." ;
+    rdfs:seeAlso st:propertyType ;
+    skos:hasTopConcept
+        st:PropertyType-epoch ,
+        st:PropertyType-period ,
+        st:PropertyType-cycle ,
+        st:PropertyType-visit ,
+        st:PropertyType-study_day ,
+        st:PropertyType-week ,
+        st:PropertyType-timepoint ,
+        st:PropertyType-window ,
+        st:PropertyType-modality ,
+        st:PropertyType-condition ,
+        st:PropertyType-visit_attribute ,
+        st:PropertyType-other .
+st:PropertyType-epoch a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "epoch" ; skos:prefLabel "epoch" ;
+    skos:definition "Major study phases (screening, treatment, follow-up)." .
+st:PropertyType-period a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "period" ; skos:prefLabel "period" ;
+    skos:definition "Sub-phases." .
+st:PropertyType-cycle a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "cycle" ; skos:prefLabel "cycle" ;
+    skos:definition "Repeating treatment cycles." .
+st:PropertyType-visit a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "visit" ; skos:prefLabel "visit" ;
+    skos:definition "Named visits." .
+st:PropertyType-study_day a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "study_day" ; skos:prefLabel "study day" ;
+    skos:definition "Protocol days." .
+st:PropertyType-week a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "week" ; skos:prefLabel "week" ;
+    skos:definition "Week numbers." .
+st:PropertyType-timepoint a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "timepoint" ; skos:prefLabel "timepoint" ;
+    skos:definition "Timing within a visit." .
+st:PropertyType-window a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "window" ; skos:prefLabel "window" ;
+    skos:definition "Visit windows." .
+st:PropertyType-modality a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "modality" ; skos:prefLabel "modality" ;
+    skos:definition "How a visit is conducted (in person, phone)." .
+st:PropertyType-condition a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "condition" ; skos:prefLabel "condition" ;
+    skos:definition "A population or eligibility qualifier on the columns it spans: which participants they apply to." .
+st:PropertyType-visit_attribute a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "visit_attribute" ; skos:prefLabel "visit attribute" ;
+    skos:definition "A requirement on or attribute of a visit, marked per visit (e.g. fasting visit)." .
+st:PropertyType-other a skos:Concept ; skos:inScheme st:PropertyType ;
+    skos:notation "other" ; skos:prefLabel "other" ;
+    skos:definition "An unclear or novel pattern." .
+
+st:Segment a skos:ConceptScheme ; rdfs:label "Segment" ;
+    rdfs:comment "The timeline segment a unified column belongs to." ;
+    rdfs:seeAlso st:segment ;
+    skos:hasTopConcept
+        st:Segment-main ,
+        st:Segment-domain ,
+        st:Segment-track ,
+        st:Segment-subsidiary .
+st:Segment-main a skos:Concept ; skos:inScheme st:Segment ;
+    skos:notation "main" ; skos:prefLabel "main" ;
+    skos:definition "The primary timeline. From consolidated schema 1.6, columns of domain tables join it." .
+st:Segment-domain a skos:Concept ; skos:inScheme st:Segment ;
+    skos:notation "domain" ; skos:prefLabel "domain" ;
+    skos:definition "Same timeline, a different activity category; consolidated files before schema 1.6 only." .
+st:Segment-track a skos:Concept ; skos:inScheme st:Segment ;
+    skos:notation "track" ; skos:prefLabel "track" ;
+    skos:definition "A branch only some participants take." .
+st:Segment-subsidiary a skos:Concept ; skos:inScheme st:Segment ;
+    skos:notation "subsidiary" ; skos:prefLabel "subsidiary" ;
+    skos:definition "Finer timing detail." .
+
+st:AnnotationType a skos:ConceptScheme ; rdfs:label "Annotation type" ;
+    rdfs:comment "The kind of a printed note." ;
+    rdfs:seeAlso st:annotationType ;
+    skos:hasTopConcept
+        st:AnnotationType-footnote ,
+        st:AnnotationType-legend ,
+        st:AnnotationType-abbreviation ,
+        st:AnnotationType-source_note ,
+        st:AnnotationType-continuation_note ,
+        st:AnnotationType-placeholder .
+st:AnnotationType-footnote a skos:Concept ; skos:inScheme st:AnnotationType ;
+    skos:notation "footnote" ; skos:prefLabel "footnote" ;
+    skos:definition "An explanatory note." .
+st:AnnotationType-legend a skos:Concept ; skos:inScheme st:AnnotationType ;
+    skos:notation "legend" ; skos:prefLabel "legend" ;
+    skos:definition "A symbol definition, including a symbol printed with a superscript (e.g. 'Xa')." .
+st:AnnotationType-abbreviation a skos:Concept ; skos:inScheme st:AnnotationType ;
+    skos:notation "abbreviation" ; skos:prefLabel "abbreviation" ;
+    skos:definition "A term definition. Not emitted since prompt 3.9.0 (abbreviations are not annotations); kept for older extractions." .
+st:AnnotationType-source_note a skos:Concept ; skos:inScheme st:AnnotationType ;
+    skos:notation "source_note" ; skos:prefLabel "source note" ;
+    skos:definition "A data source attribution." .
+st:AnnotationType-continuation_note a skos:Concept ; skos:inScheme st:AnnotationType ;
+    skos:notation "continuation_note" ; skos:prefLabel "continuation note" ;
+    skos:definition "A table continuation indicator." .
+st:AnnotationType-placeholder a skos:Concept ; skos:inScheme st:AnnotationType ;
+    skos:notation "placeholder" ; skos:prefLabel "placeholder" ;
+    skos:definition "A marker with no protocol text behind it; the placeholder reason says why." .
+
+st:PlaceholderReason a skos:ConceptScheme ; rdfs:label "Placeholder reason" ;
+    rdfs:comment "Why a placeholder marker has no protocol text." ;
+    rdfs:seeAlso st:placeholderReason ;
+    skos:hasTopConcept
+        st:PlaceholderReason-redacted ,
+        st:PlaceholderReason-not_printed ,
+        st:PlaceholderReason-reviewer_note .
+st:PlaceholderReason-redacted a skos:Concept ; skos:inScheme st:PlaceholderReason ;
+    skos:notation "redacted" ; skos:prefLabel "redacted" ;
+    skos:definition "The text is covered by a redaction box." .
+st:PlaceholderReason-not_printed a skos:Concept ; skos:inScheme st:PlaceholderReason ;
+    skos:notation "not_printed" ; skos:prefLabel "not printed" ;
+    skos:definition "The marker is printed, its definition is not." .
+st:PlaceholderReason-reviewer_note a skos:Concept ; skos:inScheme st:PlaceholderReason ;
+    skos:notation "reviewer_note" ; skos:prefLabel "reviewer note" ;
+    skos:definition "A marker synthesized to carry a reviewer's note." .
+
+st:AnnotationScope a skos:ConceptScheme ; rdfs:label "Annotation scope" ;
+    rdfs:comment "Given only for a table-wide note." ;
+    rdfs:seeAlso st:annotationScope ;
+    skos:hasTopConcept
+        st:AnnotationScope-table .
+st:AnnotationScope-table a skos:Concept ; skos:inScheme st:AnnotationScope ;
+    skos:notation "table" ; skos:prefLabel "table" ;
+    skos:definition "A table-wide note: no element carries its marker, and every source location is a header location. It binds nothing by design and is not an orphan." .
+
+st:ReferenceKind a skos:ConceptScheme ; rdfs:label "Reference kind" ;
+    rdfs:comment "What a note's text points at, as printed." ;
+    rdfs:seeAlso st:referenceKind ;
+    skos:hasTopConcept
+        st:ReferenceKind-section ,
+        st:ReferenceKind-appendix ,
+        st:ReferenceKind-attachment ,
+        st:ReferenceKind-table ,
+        st:ReferenceKind-figure .
+st:ReferenceKind-section a skos:Concept ; skos:inScheme st:ReferenceKind ;
+    skos:notation "section" ; skos:prefLabel "section" ;
+    skos:definition "A section of the protocol." .
+st:ReferenceKind-appendix a skos:Concept ; skos:inScheme st:ReferenceKind ;
+    skos:notation "appendix" ; skos:prefLabel "appendix" ;
+    skos:definition "An appendix of the protocol." .
+st:ReferenceKind-attachment a skos:Concept ; skos:inScheme st:ReferenceKind ;
+    skos:notation "attachment" ; skos:prefLabel "attachment" ;
+    skos:definition "An attachment to the protocol." .
+st:ReferenceKind-table a skos:Concept ; skos:inScheme st:ReferenceKind ;
+    skos:notation "table" ; skos:prefLabel "table" ;
+    skos:definition "A table of the protocol." .
+st:ReferenceKind-figure a skos:Concept ; skos:inScheme st:ReferenceKind ;
+    skos:notation "figure" ; skos:prefLabel "figure" ;
+    skos:definition "A figure of the protocol." .
+
+st:MatchKind a skos:ConceptScheme ; rdfs:label "Match kind" ;
+    rdfs:comment "What consolidation did with a pair of rows." ;
+    rdfs:seeAlso st:matchKind ;
+    skos:hasTopConcept
+        st:MatchKind-merged ,
+        st:MatchKind-split ,
+        st:MatchKind-separate .
+st:MatchKind-merged a skos:Concept ; skos:inScheme st:MatchKind ;
+    skos:notation "merged" ; skos:prefLabel "merged" ;
+    skos:definition "The two rows are in one unified activity." .
+st:MatchKind-split a skos:Concept ; skos:inScheme st:MatchKind ;
+    skos:notation "split" ; skos:prefLabel "split" ;
+    skos:definition "The two rows were taken apart by a split entry of the consolidation corrections sidecar." .
+st:MatchKind-separate a skos:Concept ; skos:inScheme st:MatchKind ;
+    skos:notation "separate" ; skos:prefLabel "kept separate" ;
+    skos:definition "A near match consolidation did not merge." .
+
+st:ReviewStatus a skos:ConceptScheme ; rdfs:label "Review status" ;
+    rdfs:comment "Whether a person has decided a match." ;
+    rdfs:seeAlso st:reviewStatus ;
+    skos:hasTopConcept
+        st:ReviewStatus-decided ,
+        st:ReviewStatus-open .
+st:ReviewStatus-decided a skos:Concept ; skos:inScheme st:ReviewStatus ;
+    skos:notation "decided" ; skos:prefLabel "decided" ;
+    skos:definition "An entry of the consolidation corrections sidecar decides the pair." .
+st:ReviewStatus-open a skos:Concept ; skos:inScheme st:ReviewStatus ;
+    skos:notation "open" ; skos:prefLabel "open" ;
+    skos:definition "No decision yet." .
+
+st:DecisionOp a skos:ConceptScheme ; rdfs:label "Decision op" ;
+    rdfs:comment "The op of an entry of the consolidation corrections sidecar." ;
+    rdfs:seeAlso st:op ;
+    skos:hasTopConcept
+        st:DecisionOp-keep ,
+        st:DecisionOp-split ,
+        st:DecisionOp-merge ,
+        st:DecisionOp-refines ,
+        st:DecisionOp-within .
+st:DecisionOp-keep a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "keep" ; skos:prefLabel "keep" ;
+    skos:definition "Consolidation's result for the pair stands: merged stays merged, kept separate stays separate." .
+st:DecisionOp-split a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "split" ; skos:prefLabel "split" ;
+    skos:definition "The source row is taken out of the unified activity it shares with the target and becomes an activity of its own." .
+st:DecisionOp-merge a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "merge" ; skos:prefLabel "merge" ;
+    skos:definition "The source row joins the unified activity of the target." .
+st:DecisionOp-refines a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "refines" ; skos:prefLabel "refines" ;
+    skos:definition "The source (a row or a whole table) details the target row; nothing is merged." .
+st:DecisionOp-within a skos:Concept ; skos:inScheme st:DecisionOp ;
+    skos:notation "within" ; skos:prefLabel "within" ;
+    skos:definition "The source (a column of a subsidiary table) is a timepoint within the visit of the target column of a main SoA table; nothing is merged." .
 
 # ============================================================== shapes
 
@@ -215,7 +491,7 @@ st:SourceTableShape a sh:NodeShape ;
     sh:property
         [ sh:path st:tableNumber ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
         [ sh:path st:tableType ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "main_soa" "continuation" "domain" "subsidiary" "track" "reference" ) ] ,
+          sh:in ( st:TableType-main_soa st:TableType-continuation st:TableType-domain st:TableType-subsidiary st:TableType-track st:TableType-reference ) ] ,
         [ sh:path dct:title ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:purpose ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:trackLabel ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
@@ -233,7 +509,7 @@ st:SourceActivityRowShape a sh:NodeShape ;
         [ sh:path st:onPage ; sh:class st:Page ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:name ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:matchStatus ; sh:maxCount 1 ;
-          sh:in ( "new" "exact" "fuzzy_auto" "fuzzy_cross_parent" "fuzzy_review" "decision" ) ] ,
+          sh:in ( st:MatchStatus-new st:MatchStatus-exact st:MatchStatus-fuzzy_auto st:MatchStatus-fuzzy_cross_parent st:MatchStatus-fuzzy_review st:MatchStatus-decision ) ] ,
         [ sh:path st:matchConfidence ; sh:datatype xsd:decimal ; sh:maxCount 1 ] ,
         [ sh:path st:matchDecision ; sh:class st:Decision ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
 
@@ -246,7 +522,7 @@ st:SourcePropertyRowShape a sh:NodeShape ;
         [ sh:path st:onPage ; sh:class st:Page ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ,
         [ sh:path st:level ; sh:datatype xsd:integer ; sh:maxCount 1 ] ,
         [ sh:path st:propertyType ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "epoch" "period" "cycle" "visit" "study_day" "week" "timepoint" "window" "modality" "condition" "visit_attribute" "other" ) ] ,
+          sh:in ( st:PropertyType-epoch st:PropertyType-period st:PropertyType-cycle st:PropertyType-visit st:PropertyType-study_day st:PropertyType-week st:PropertyType-timepoint st:PropertyType-window st:PropertyType-modality st:PropertyType-condition st:PropertyType-visit_attribute st:PropertyType-other ) ] ,
         [ sh:path st:propertyName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:hierarchyPosition ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] .
 
@@ -287,7 +563,7 @@ st:UnifiedActivityShape a sh:NodeShape ;
         [ sh:path st:isSectionHeader ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:isRedacted ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ,
         [ sh:path st:matchStatus ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "new" "exact" "fuzzy_auto" "fuzzy_cross_parent" "fuzzy_review" "decision" ) ] ,
+          sh:in ( st:MatchStatus-new st:MatchStatus-exact st:MatchStatus-fuzzy_auto st:MatchStatus-fuzzy_cross_parent st:MatchStatus-fuzzy_review st:MatchStatus-decision ) ] ,
         [ sh:path st:matchConfidence ; sh:datatype xsd:decimal ; sh:maxCount 1 ] ,
         [ sh:path prov:wasDerivedFrom ; sh:class st:SourceActivityRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ] .
 
@@ -297,7 +573,7 @@ st:UnifiedPropertyShape a sh:NodeShape ;
     sh:property
         [ sh:path st:level ; sh:datatype xsd:integer ; sh:maxCount 1 ] ,
         [ sh:path st:propertyType ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "epoch" "period" "cycle" "visit" "study_day" "week" "timepoint" "window" "modality" "condition" "visit_attribute" "other" ) ] ,
+          sh:in ( st:PropertyType-epoch st:PropertyType-period st:PropertyType-cycle st:PropertyType-visit st:PropertyType-study_day st:PropertyType-week st:PropertyType-timepoint st:PropertyType-window st:PropertyType-modality st:PropertyType-condition st:PropertyType-visit_attribute st:PropertyType-other ) ] ,
         [ sh:path st:propertyName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path prov:wasDerivedFrom ; sh:class st:SourcePropertyRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ] .
 
@@ -306,7 +582,7 @@ st:UnifiedColumnShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:compositeLabel ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path st:segment ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "main" "domain" "track" "subsidiary" ) ] ,
+        [ sh:path st:segment ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( st:Segment-main st:Segment-domain st:Segment-track st:Segment-subsidiary ) ] ,
         [ sh:path st:populationTrack ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
         [ sh:path st:propertyValue ; sh:class st:ColumnPropertyValue ; sh:nodeKind sh:IRI ] ,
         [ sh:path prov:wasDerivedFrom ; sh:class st:SourceColumn ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
@@ -319,7 +595,7 @@ st:ColumnPropertyValueShape a sh:NodeShape ;
         [ sh:path st:position ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
         [ sh:path st:level ; sh:datatype xsd:integer ; sh:maxCount 1 ] ,
         [ sh:path st:propertyType ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "epoch" "period" "cycle" "visit" "study_day" "week" "timepoint" "window" "modality" "condition" "visit_attribute" "other" ) ] ,
+          sh:in ( st:PropertyType-epoch st:PropertyType-period st:PropertyType-cycle st:PropertyType-visit st:PropertyType-study_day st:PropertyType-week st:PropertyType-timepoint st:PropertyType-window st:PropertyType-modality st:PropertyType-condition st:PropertyType-visit_attribute st:PropertyType-other ) ] ,
         [ sh:path st:propertyName ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:propertyRow ; sh:class st:SourcePropertyRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
@@ -338,11 +614,11 @@ st:UnifiedAnnotationShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:annotationType ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "footnote" "legend" "abbreviation" "source_note" "continuation_note" "placeholder" ) ] ,
+          sh:in ( st:AnnotationType-footnote st:AnnotationType-legend st:AnnotationType-abbreviation st:AnnotationType-source_note st:AnnotationType-continuation_note st:AnnotationType-placeholder ) ] ,
         [ sh:path st:text ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
-        [ sh:path st:placeholderReason ; sh:maxCount 1 ; sh:in ( "redacted" "not_printed" "reviewer_note" ) ] ,
+        [ sh:path st:placeholderReason ; sh:maxCount 1 ; sh:in ( st:PlaceholderReason-redacted st:PlaceholderReason-not_printed st:PlaceholderReason-reviewer_note ) ] ,
         [ sh:path st:reviewNote ; sh:datatype xsd:string ; sh:maxCount 1 ] ,
-        [ sh:path st:annotationScope ; sh:maxCount 1 ; sh:in ( "table" ) ] ,
+        [ sh:path st:annotationScope ; sh:maxCount 1 ; sh:in ( st:AnnotationScope-table ) ] ,
         [ sh:path prov:wasDerivedFrom ; sh:class st:SourceAnnotation ; sh:nodeKind sh:IRI ; sh:minCount 1 ] ,
         [ sh:path st:refersToActivity ; sh:class st:UnifiedActivity ; sh:nodeKind sh:IRI ] ,
         [ sh:path st:refersToColumn ; sh:class st:UnifiedColumn ; sh:nodeKind sh:IRI ] ,
@@ -356,7 +632,7 @@ st:DocumentReferenceShape a sh:NodeShape ;
     sh:property
         [ sh:path st:position ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ; sh:minInclusive 1 ] ,
         [ sh:path st:referenceKind ; sh:minCount 1 ; sh:maxCount 1 ;
-          sh:in ( "section" "appendix" "attachment" "table" "figure" ) ] ,
+          sh:in ( st:ReferenceKind-section st:ReferenceKind-appendix st:ReferenceKind-attachment st:ReferenceKind-table st:ReferenceKind-figure ) ] ,
         [ sh:path st:target ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:tableNumber ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 1 ] .
 
@@ -367,16 +643,16 @@ st:MatchShape a sh:NodeShape ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
         [ sh:path st:matchedRow ; sh:class st:SourceActivityRow ; sh:nodeKind sh:IRI ; sh:minCount 2 ; sh:maxCount 2 ] ,
-        [ sh:path st:matchKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "merged" "split" "separate" ) ] ,
+        [ sh:path st:matchKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( st:MatchKind-merged st:MatchKind-split st:MatchKind-separate ) ] ,
         [ sh:path st:score ; sh:datatype xsd:decimal ; sh:maxCount 1 ] ,
-        [ sh:path st:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "decided" "open" ) ] ,
+        [ sh:path st:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( st:ReviewStatus-decided st:ReviewStatus-open ) ] ,
         [ sh:path st:decidedBy ; sh:class st:Decision ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
 
 st:DecisionShape a sh:NodeShape ;
     sh:targetClass st:Decision ;
     sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
     sh:property
-        [ sh:path st:op ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "keep" "split" "merge" "refines" "within" ) ] ,
+        [ sh:path st:op ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( st:DecisionOp-keep st:DecisionOp-split st:DecisionOp-merge st:DecisionOp-refines st:DecisionOp-within ) ] ,
         [ sh:path st:decisionSource ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ;
           sh:or ( [ sh:class st:SourceActivityRow ] [ sh:class st:SourceTable ] [ sh:class st:SourceColumn ] ) ] ,
         [ sh:path st:decisionTarget ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ;

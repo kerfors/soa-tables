@@ -3,7 +3,8 @@ The SPARQL page (soa_tables.sparql_page) and its example queries (schemas/rdf/qu
 
 The page runs the queries in the browser with Oxigraph; here the same files run with rdflib:
 - every query parses;
-- the generated page embeds every query unchanged, pins the Oxigraph version and leaves no placeholder;
+- the generated page embeds every query and the vocabulary unchanged, pins the Oxigraph version and leaves no
+  placeholder;
 - against the collections checkout (skipped when no TriG is built): every query returns rows over all TriG files.
 Counts are not fixed here: they change with the data. The browser check is the same counts on the page as rdflib's.
 """
@@ -32,6 +33,8 @@ def test_page_embeds_every_query_and_pins_oxigraph():
     html = S.generate_sparql_page_html()
     assert f"https://cdn.jsdelivr.net/npm/oxigraph@{S.OXIGRAPH_VERSION}/web.js" in html
     assert "__OXIGRAPH_VERSION__" not in html and "__QUERIES_JSON__" not in html
+    assert "__VOCABULARY_JSON__" not in html and "__VOCABULARY_GRAPH__" not in html
+    assert json.dumps(S.VOCABULARY.read_text(encoding="utf-8"), ensure_ascii=False).replace("</", "<\\/") in html  # B54
     for q in QUERIES:
         assert json.dumps(q["text"], ensure_ascii=False).replace("</", "<\\/") in html, q["name"]
 
@@ -43,6 +46,7 @@ def dataset():
     ds = rdflib.Dataset()
     for path in TRIGS:
         ds.parse(path, format="trig")
+    ds.graph(rdflib.URIRef(S.VOCABULARY_GRAPH)).parse(S.VOCABULARY, format="turtle")  # as the page loads it
     return ds
 
 
