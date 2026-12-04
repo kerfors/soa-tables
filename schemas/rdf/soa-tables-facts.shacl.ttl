@@ -36,6 +36,7 @@
 # - Change policy for st: (documents/rdf-interface.md, Changes): no st: term is
 #   removed or renamed silently; a change is additive, or the old term stays
 #   one release with owl:deprecated true and dct:isReplacedBy its successor.
+#   A changed term carries a skos:changeNote (date, item, what changed) (B56).
 
 @prefix st:   <https://kerfors.github.io/soa-tables/id/terms/> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
@@ -105,7 +106,8 @@ st:codeCommit        a rdf:Property ; rdfs:label "code commit" ; rdfs:comment "T
 
 # tables, rows, columns, annotations, cells
 st:tableNumber       a rdf:Property ; rdfs:label "table number" .
-st:tableType         a rdf:Property ; rdfs:label "table type" ; rdfs:seeAlso st:TableType .
+st:tableType         a rdf:Property ; rdfs:label "table type" ; rdfs:seeAlso st:TableType ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:TableType; before, plain strings." .
 st:purpose           a rdf:Property ; rdfs:label "purpose" ; rdfs:comment "table_purpose: prose written by the extraction model." .
 st:trackLabel        a rdf:Property ; rdfs:label "track label" .
 st:firstPage         a rdf:Property ; rdfs:label "first page" .
@@ -121,11 +123,13 @@ st:value             a rdf:Property ; rdfs:label "value" .
 
 # properties (header bands)
 st:level             a rdf:Property ; rdfs:label "level" ; rdfs:comment "hierarchical_level; absent where the band has none." .
-st:propertyType      a rdf:Property ; rdfs:label "property type" ; rdfs:seeAlso st:PropertyType .
+st:propertyType      a rdf:Property ; rdfs:label "property type" ; rdfs:seeAlso st:PropertyType ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:PropertyType; before, plain strings." .
 st:propertyName      a rdf:Property ; rdfs:label "property name" .
 
 # matching
-st:matchStatus       a rdf:Property ; rdfs:label "match status" ; rdfs:seeAlso st:MatchStatus .
+st:matchStatus       a rdf:Property ; rdfs:label "match status" ; rdfs:seeAlso st:MatchStatus ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:MatchStatus; before, plain strings." .
 st:matchConfidence   a rdf:Property ; rdfs:label "match confidence" .
 st:matchDecision     a rdf:Property ; rdfs:label "match decision" ; rdfs:comment "The decision that placed this row in its unified activity." .
 
@@ -139,7 +143,8 @@ st:qualifiedKey      a rdf:Property ; rdfs:label "qualified key" .
 st:isSectionHeader   a rdf:Property ; rdfs:label "is section header" .
 st:isRedacted        a rdf:Property ; rdfs:label "is redacted" .
 st:compositeLabel    a rdf:Property ; rdfs:label "composite label" .
-st:segment           a rdf:Property ; rdfs:label "segment" ; rdfs:seeAlso st:Segment .
+st:segment           a rdf:Property ; rdfs:label "segment" ; rdfs:seeAlso st:Segment ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:Segment; before, plain strings." .
 st:populationTrack   a rdf:Property ; rdfs:label "population track" .
 st:propertyValue     a rdf:Property ; rdfs:label "property value" .
 st:position          a rdf:Property ; rdfs:label "position" ; rdfs:comment "Position within the item that holds it, from 1." .
@@ -149,26 +154,33 @@ st:propertyRow       a rdf:Property ; rdfs:label "property row" ; rdfs:comment "
 st:activity          a rdf:Property ; rdfs:label "activity" .
 
 # annotations
-st:annotationType    a rdf:Property ; rdfs:label "annotation type" ; rdfs:seeAlso st:AnnotationType .
+st:annotationType    a rdf:Property ; rdfs:label "annotation type" ; rdfs:seeAlso st:AnnotationType ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:AnnotationType; before, plain strings." .
 st:text              a rdf:Property ; rdfs:label "text" .
-st:placeholderReason a rdf:Property ; rdfs:label "placeholder reason" ; rdfs:seeAlso st:PlaceholderReason .
+st:placeholderReason a rdf:Property ; rdfs:label "placeholder reason" ; rdfs:seeAlso st:PlaceholderReason ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:PlaceholderReason; before, plain strings." .
 st:reviewNote        a rdf:Property ; rdfs:label "review note" .
-st:annotationScope   a rdf:Property ; rdfs:label "annotation scope" ; rdfs:seeAlso st:AnnotationScope .
+st:annotationScope   a rdf:Property ; rdfs:label "annotation scope" ; rdfs:seeAlso st:AnnotationScope ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:AnnotationScope; before, plain strings." .
 st:refersToActivity  a rdf:Property ; rdfs:label "refers to activity" .
 st:refersToColumn    a rdf:Property ; rdfs:label "refers to column" .
 st:refersToCell      a rdf:Property ; rdfs:label "refers to cell" .
 st:refersToProperty  a rdf:Property ; rdfs:label "refers to property" .
 st:documentReference a rdf:Property ; rdfs:label "document reference" .
-st:referenceKind     a rdf:Property ; rdfs:label "reference kind" ; rdfs:seeAlso st:ReferenceKind .
+st:referenceKind     a rdf:Property ; rdfs:label "reference kind" ; rdfs:seeAlso st:ReferenceKind ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:ReferenceKind; before, plain strings." .
 st:target            a rdf:Property ; rdfs:label "target" ; rdfs:comment "The reference as printed (section number, appendix name, ...)." .
 
 # review
 st:matchedRow        a rdf:Property ; rdfs:label "matched row" .
-st:matchKind         a rdf:Property ; rdfs:label "match kind" ; rdfs:comment "merged, split or separate (near match kept apart), as visualize.build_matches_model names them." ; rdfs:seeAlso st:MatchKind .
+st:matchKind         a rdf:Property ; rdfs:label "match kind" ; rdfs:comment "merged, split or separate (near match kept apart), as visualize.build_matches_model names them." ; rdfs:seeAlso st:MatchKind ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:MatchKind; before, plain strings." .
 st:score             a rdf:Property ; rdfs:label "score" .
-st:reviewStatus      a rdf:Property ; rdfs:label "review status" ; rdfs:comment "decided or open, computed by visualize.build_matches_model (the function behind the page's 'n open of N')." ; rdfs:seeAlso st:ReviewStatus .
+st:reviewStatus      a rdf:Property ; rdfs:label "review status" ; rdfs:comment "decided or open, computed by visualize.build_matches_model (the function behind the page's 'n open of N')." ; rdfs:seeAlso st:ReviewStatus ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:ReviewStatus; before, plain strings." .
 st:decidedBy         a rdf:Property ; rdfs:label "decided by" .
-st:op                a rdf:Property ; rdfs:label "op" ; rdfs:seeAlso st:DecisionOp .
+st:op                a rdf:Property ; rdfs:label "op" ; rdfs:seeAlso st:DecisionOp ;
+    skos:changeNote "2026-12-04 (B54): the values are concepts of st:DecisionOp; before, plain strings." .
 st:decisionSource    a rdf:Property ; rdfs:label "decision source" .
 st:decisionTarget    a rdf:Property ; rdfs:label "decision target" ; rdfs:comment "For op refines, the unified activity refined; for op within, the main unified column; for keep, split and merge, the source row the sidecar names." .
 st:reason            a rdf:Property ; rdfs:label "reason" .

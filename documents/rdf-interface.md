@@ -117,7 +117,8 @@ No mapping to outside vocabularies (transcript, not interpretation); `skos:close
 
 Change policy for `st:` terms: no term is removed or renamed silently. A change is either additive, or the old term
 stays for one release marked `owl:deprecated true` with `dct:isReplacedBy` its successor. The `codeCommit` pin on a
-graph tells which shapes file it was built against.
+graph tells which shapes file it was built against. A changed term carries a `skos:changeNote` saying when, in which
+item, and what changed, so the current vocabulary shows its own history (B56).
 
 - 2026-12-04, B54: SKOS concept schemes. The objects of the 11 closed-list properties (table above) change from plain
   strings to concept IRIs; the properties stay. Done in place, before any release and before anything read the values.
@@ -193,6 +194,8 @@ renders the resource in the browser: a study IRI is found by `study_iri` in `reg
 by the `file_iri` it starts with; the page loads that one TriG into Oxigraph and shows the types, the properties
 (IRIs link onwards), what refers to the resource, and for a Page the rendered image from the published SoA excerpt.
 `{B}terms/…` IRIs are rendered from the shapes file on main (label, comment, the shapes that use the term; for a
-concept, the shapes that allow it; for a concept scheme, its concepts). An
+concept, the shapes that allow it; for a concept scheme, its concepts). With `?commit=<40-hex>` a term page reads the
+shapes at that soa-tables commit instead, and says so (B56); links to terms from an instance page carry its graph's
+`codeCommit`, so a term is shown as the graph that uses it was built against. The term IRI itself carries no version. An
 excluded protocol shows its reason. The HTTP status stays 404: the page is for people; programs read the TriG or use
 `sparql.html`. `tests/test_resolver_page.py` checks the routing rule against every TriG.

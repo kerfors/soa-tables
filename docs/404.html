@@ -42,6 +42,8 @@ const BASE = "https://kerfors.github.io/soa-tables/id/";
 const ID_PATH = "/soa-tables/id/";
 const COLL = "/soa-tables-collections/";
 const SHAPES = "https://raw.githubusercontent.com/kerfors/soa-tables/main/schemas/rdf/soa-tables-facts.shacl.ttl";
+// B56: the shapes at a soa-tables commit (the vocabulary a graph built at that commit uses)
+const shapesAt = (c) => c ? SHAPES.replace("/main/", `/${c}/`) : SHAPES;
 const PREFIXES = [
   ["st:", BASE + "terms/"],
   ["prov:", "http://www.w3.org/ns/prov#"],
@@ -60,7 +62,10 @@ const INCOMING_CAP = 300;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const short = (v) => { for (const [p, ns] of PREFIXES) if (v.startsWith(ns)) return p + v.slice(ns.length); return v; };
-const href = (iri) => iri.startsWith(BASE) ? ID_PATH + iri.slice(BASE.length) : iri;
+// B56: links to terms carry ?commit= of the vocabulary in view: a term page's own, or the graph's st:codeCommit
+let termCommit = null;
+const href = (iri) => !iri.startsWith(BASE) ? iri : ID_PATH + iri.slice(BASE.length) +
+  (termCommit && iri.startsWith(BASE + "terms/") ? `?commit=${termCommit}` : "");
 addEventListener("unhandledrejection", (e) => {
   if (e.reason && e.reason.message === "stop") { e.preventDefault(); return; }  // rendered; nothing more to do
   $("status").textContent = "Failed: " + e.reason;
@@ -103,10 +108,25 @@ if (!path.startsWith(ID_PATH)) {
 }
 const iri = BASE + path.slice(ID_PATH.length);
 $("title").textContent = iri;
+const commitParam = new URLSearchParams(location.search).get("commit");
+if (commitParam !== null && !/^[0-9a-f]{40}$/.test(commitParam)) {
+  done("Not a version", "", `<p><code>?commit=</code> takes a soa-tables commit: 40 lowercase hex digits.
+    <a href="${esc(href(iri))}">This IRI without it</a>.</p>`);
+  throw new Error("stop");
+}
+termCommit = iri.startsWith(BASE + "terms/") ? commitParam : null;
+const atCommit = termCommit ? ` at soa-tables <a href="https://github.com/kerfors/soa-tables/tree/${termCommit}">${termCommit.slice(0, 7)}</a>` : " on main";
+const current = termCommit ? ` <a href="${esc(ID_PATH + iri.slice(BASE.length))}">The current vocabulary</a>.` : "";
 
 await init();
 const store = new ox.Store();
-store.load(await get(SHAPES), { format: "text/turtle", to_graph_name: ox.namedNode("urn:shapes") });
+let shapesText;
+try { shapesText = await get(shapesAt(termCommit)); }
+catch (e) {
+  done(short(iri), "Term", `<p>No vocabulary${atCommit}: <code>${esc(String(e.message || e))}</code>.${current}</p>`);
+  throw new Error("stop");
+}
+store.load(shapesText, { format: "text/turtle", to_graph_name: ox.namedNode("urn:shapes") });
 const termLabel = new Map(), termComment = new Map();
 for (const b of store.query(`PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
   PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -147,8 +167,8 @@ function propertyTable(rows, head) {
 if (iri.startsWith(BASE + "terms/")) {
   const out = store.query(`SELECT ?p ?o WHERE { GRAPH <urn:shapes> { <${iri}> ?p ?o } } ORDER BY ?p`);
   if (!out.length) {
-    done(short(iri), "Term", `<p>No term <code>${esc(iri)}</code> in the vocabulary
-      (<a href="${SHAPES}">soa-tables-facts.shacl.ttl</a>).</p>`);
+    done(short(iri), "Term", `<p>No term <code>${esc(iri)}</code> in the vocabulary${atCommit}
+      (<a href="${shapesAt(termCommit)}">soa-tables-facts.shacl.ttl</a>).${current}</p>`);
     throw new Error("stop");
   }
   const used = store.query(`PREFIX sh: <http://www.w3.org/ns/shacl#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -164,8 +184,10 @@ if (iri.startsWith(BASE + "terms/")) {
     `<h2>Definition</h2>` + propertyTable(out.map((b) => [termCell(b.get("p").value), objectCell(b.get("o"))]), ["property", "value"]) +
     (concepts.length ? `<h2>Concepts</h2>` + propertyTable(concepts.map((b) => [termCell(b.get("c").value), esc(b.get("n").value),
       esc(b.get("l").value), esc(b.get("d") ? b.get("d").value : "")]), ["concept", "notation", "label", "definition"]) : "") +
-    `<h2>Used in the shapes</h2>` + propertyTable(used.map((b) => [esc(b.get("how").value), objectCell(b.get("cls"))]), ["how", "class"]) +
-    `<p class="note">From <a href="${SHAPES}">schemas/rdf/soa-tables-facts.shacl.ttl</a> on main. Terms:
+    `<h2>Used in the shapes</h2>` + (!used.length && concepts.length
+      ? `<p class="note">A concept scheme is not itself a value in the shapes; its concepts are (table above).</p>`
+      : propertyTable(used.map((b) => [esc(b.get("how").value), objectCell(b.get("cls"))]), ["how", "class"])) +
+    `<p class="note">From <a href="${shapesAt(termCommit)}">schemas/rdf/soa-tables-facts.shacl.ttl</a>${atCommit}.${current} Terms:
       <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.</p>`);
   throw new Error("stop");
 }
@@ -198,6 +220,9 @@ if (row.excluded_reason) {
 
 const t0 = performance.now();
 store.load(await get(trigUrl), { format: "application/trig" });
+// B56: term links from this graph open the vocabulary it was built against
+const built = store.query(`SELECT ?c WHERE { GRAPH ?g { ?t <${BASE}terms/codeCommit> ?c } }`);
+termCommit = built.length === 1 ? built[0].get("c").value : null;
 for (const b of store.query(`PREFIX st: <${BASE}terms/> PREFIX dct: <http://purl.org/dc/terms/>
   SELECT ?s ?l WHERE { GRAPH ?g { ?s st:name|dct:title|st:compositeLabel|st:propertyName|dct:identifier|st:marker ?l } }`)) {
   if (!labels.has(b.get("s").value)) labels.set(b.get("s").value, b.get("l").value);

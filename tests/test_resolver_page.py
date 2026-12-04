@@ -39,6 +39,17 @@ def test_page_base_is_the_identity_base():
     assert re.findall(r'const BASE = "([^"]+)";', page_text()) == [identity.BASE]
 
 
+def test_page_versions_term_pages_by_commit():
+    """B56 (a): ?commit= is taken only as 40 lowercase hex, the shapes are read at that commit, and term links carry
+    the commit in view (the page's own, or the graph's st:codeCommit on an instance page)."""
+    text = page_text()
+    assert "/^[0-9a-f]{40}$/.test(commitParam)" in text
+    assert 'SHAPES.replace("/main/", `/${c}/`)' in text
+    assert "get(shapesAt(termCommit))" in text
+    assert '`?commit=${termCommit}`' in text and 'iri.startsWith(BASE + "terms/")' in text
+    assert "terms/codeCommit> ?c" in text
+
+
 def page_queries():
     """Every SPARQL query the page sends: the template literals passed to store.query, with ${INCOMING_CAP + 1} as a
     number and every other ${...} as a term IRI."""

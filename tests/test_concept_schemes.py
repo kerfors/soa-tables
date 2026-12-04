@@ -89,3 +89,10 @@ def test_notations_equal_the_json_schema_enum(shapes, scheme):
 
 def test_every_scheme_is_checked():
     assert set(ENUMS) | {"MatchKind", "ReviewStatus"} == set(R.SCHEMES.values())
+
+
+@pytest.mark.parametrize("prop", sorted(R.SCHEMES, key=str), ids=lambda p: str(p).rsplit("/", 1)[1])
+def test_changed_property_carries_its_change_note(shapes, prop):
+    """B56 (b): the 11 properties changed in B54 say so in the vocabulary itself."""
+    notes = [str(n) for n in shapes.objects(prop, SKOS.changeNote)]
+    assert any(n.startswith("2026-12-04 (B54)") and f"st:{R.SCHEMES[prop]}" in n for n in notes), notes
