@@ -54,6 +54,9 @@ const PREFIXES = [
   ["rdfs:", "http://www.w3.org/2000/01/rdf-schema#"],
   ["sh:", "http://www.w3.org/ns/shacl#"],
   ["skos:", "http://www.w3.org/2004/02/skos/core#"],
+  ["dcat:", "http://www.w3.org/ns/dcat#"],
+  ["void:", "http://rdfs.org/ns/void#"],
+  ["spdx:", "http://spdx.org/rdf/terms#"],
   ["xsd:", "http://www.w3.org/2001/XMLSchema#"],
   ["id:", BASE],
 ];
@@ -191,6 +194,40 @@ if (iri.startsWith(BASE + "terms/")) {
       : propertyTable(used.map((b) => [esc(b.get("how").value), objectCell(b.get("cls"))]), ["how", "class"])) +
     `<p class="note">From <a href="${shapesAt(termCommit)}">schemas/rdf/soa-tables-facts.shacl.ttl</a>${atCommit}.${current} Terms:
       <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.</p>`);
+  throw new Error("stop");
+}
+
+// ---------------------------------------------------------------- releases (B57)
+// {B}dataset is the series, {B}dataset/{version}[/…] a release and its distributions: rendered from the committed
+// description on the collections site (releases/index.ttl, releases/{version}/dataset.ttl).
+if (iri === BASE + "dataset" || iri.startsWith(BASE + "dataset/")) {
+  const version = iri === BASE + "dataset" ? "" : iri.slice((BASE + "dataset/").length).split("/")[0];
+  if (version && !/^\d{4}-\d{2}-\d{2}(\.\d+)?$/.test(version)) {
+    done("Not a release", "", `<p>A release IRI is <code>${esc(BASE)}dataset/{YYYY-MM-DD}</code>, or with <code>.N</code>
+      for a later release the same day.</p>`);
+    throw new Error("stop");
+  }
+  const file = version ? `${COLL}releases/${version}/dataset.ttl` : `${COLL}releases/index.ttl`;
+  let text;
+  try { text = await get(file); }
+  catch (e) {
+    done(short(iri), "Release", `<p>No ${version ? `release ${esc(version)}` : "release"} is published
+      (<code>${esc(file)}</code> not found).</p>`);
+    throw new Error("stop");
+  }
+  store.load(text, { format: "text/turtle", base_iri: location.origin + file, to_graph_name: ox.namedNode("urn:release") });
+  const props = store.query(`SELECT ?p ?o WHERE { GRAPH <urn:release> { <${iri}> ?p ?o } } ORDER BY ?p ?o`);
+  const refs = store.query(`SELECT ?s ?p WHERE { GRAPH <urn:release> { ?s ?p <${iri}> } } ORDER BY ?p ?s`);
+  if (!props.length && !refs.length) {
+    done(short(iri), "Release", `<p>The description <a href="${esc(file)}">${esc(file)}</a> says nothing about
+      <code>${esc(iri)}</code>.</p>`);
+    throw new Error("stop");
+  }
+  done(short(iri), `<span title="${esc(iri)}">${esc(iri)}</span><br>` +
+    (version ? "A release of the soa-tables transcription facts, as its description states" : "The series of soa-tables releases"),
+    `<h2>Properties</h2>` + propertyTable(props.map((b) => [termCell(b.get("p").value), objectCell(b.get("o"))]), ["property", "value"]) +
+    `<h2>Referred to by</h2>` + propertyTable(refs.map((b) => [termCell(b.get("p").value), objectCell(b.get("s"))]), ["property", "subject"]) +
+    `<p class="note">From <a href="${esc(file)}">${esc(file)}</a>.</p>`);
   throw new Error("stop");
 }
 

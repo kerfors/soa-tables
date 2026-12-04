@@ -1,0 +1,244 @@
+"""
+release.py — a versioned release of the soa-tables RDF (B57).
+
+For VERSION (the release date YYYY-MM-DD, or YYYY-MM-DD.N for a later release the same day) it writes:
+  soa-tables-collections/releases/{VERSION}/dataset.ttl  the DCAT + VoID description of the release (committed)
+  soa-tables-collections/releases/index.ttl              the series and every release in it (committed)
+  OUT/soa-tables-{VERSION}.nq.gz                         every transcription graph, N-Quads, lines sorted, gzip mtime 0
+  OUT/soa-tables-vocabulary.ttl                          the shapes file at the graphs' code commit
+and prints the gh command that creates the GitHub release with those assets; Kerstin runs it after the push.
+
+IRIs: the series {B}dataset, a release {B}dataset/{VERSION}, its distributions {B}dataset/{VERSION}/nquads and
+/vocabulary (rendered by docs/404.html from the committed description). The git tag is VERSION.
+
+Refuses unless VERSION is new and later than every release, both repositories are clean, every graph carries the same
+code commit, and the committed TriG checks of tests/test_rdf.py pass (parse, conform, round trip, equal a fresh build,
+pins hold, one TriG per transcription). Same graphs and version: byte-identical outputs.
+
+Usage: python tools/release.py VERSION OUT
+"""
+
+import argparse
+import csv
+import gzip
+import hashlib
+import io
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import rdflib
+from rdflib import RDF, RDFS, XSD, Literal, Namespace, URIRef
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from soa_tables import config  # noqa: E402
+from soa_tables import identity as I  # noqa: E402
+from soa_tables import rdf as R  # noqa: E402
+
+VERSION_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(\.([2-9]|[1-9]\d+))?$")
+GITHUB = "kerfors/soa-tables-collections"
+SHAPES_PATH = "schemas/rdf/soa-tables-facts.shacl.ttl"
+TITLE = "soa-tables transcription facts"
+CREATOR = "Kerstin Forsberg"
+LICENSE = URIRef("https://creativecommons.org/licenses/by/4.0/")
+MEDIA = "https://www.iana.org/assignments/media-types/"
+SERIES = URIRef(I.BASE + "dataset")
+VOCABULARIES = [str(R.ST), str(R.PROV), str(R.DCT), str(R.FABIO), str(R.DOCO), "http://www.w3.org/2004/02/skos/core#"]
+VOCAB_NAME = "soa-tables-vocabulary.ttl"
+
+DCAT = Namespace("http://www.w3.org/ns/dcat#")
+VOID = Namespace("http://rdfs.org/ns/void#")
+SPDX = Namespace("http://spdx.org/rdf/terms#")
+
+
+def version_key(version: str) -> tuple:
+    date, _, n = version.partition(".")
+    return date, int(n or 1)
+
+
+def release_iri(version: str) -> URIRef:
+    return URIRef(f"{SERIES}/{version}")
+
+
+def nq_name(version: str) -> str:
+    return f"soa-tables-{version}.nq.gz"
+
+
+def download_url(version: str, name: str) -> URIRef:
+    return URIRef(f"https://github.com/{GITHUB}/releases/download/{version}/{name}")
+
+
+def _git(repo: Path, *args) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
+
+
+def transcription_trigs(top: Path) -> list:
+    """The TriG file of every transcription in register.csv (excluded rows have none), in register order."""
+    with open(top / "register.csv", newline="", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if not r["excluded_reason"]]
+    return [top / "collections" / r["collection"] / "protocols" / r["protocol_key"] / "soa-tables" / "rdf"
+            / f"{r['protocol_key']}_facts.trig" for r in rows]
+
+
+def dump(trigs: list) -> tuple:
+    """(gzipped N-Quads, quads per graph IRI, set of code commits). Lines sorted, gzip mtime 0: same graphs, same bytes."""
+    ds = rdflib.Dataset()
+    for path in trigs:
+        ds.parse(path, format="trig")
+    lines = sorted(line for line in ds.serialize(format="nquads").splitlines() if line.strip())
+    counts, codes = {}, set()
+    for path in trigs:
+        g = R.transcription_graph(R.parse_trig(path.read_text(encoding="utf-8")))
+        counts[str(g.identifier)] = len(g)
+        codes.add(str(g.value(g.identifier, R.ST.codeCommit)))
+    if sum(counts.values()) != len(lines):
+        raise ValueError(f"N-Quads has {len(lines)} lines, the graphs {sum(counts.values())} quads")
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, filename="") as gz:
+        gz.write(("\n".join(lines) + "\n").encode("utf-8"))
+    return buf.getvalue(), counts, codes
+
+
+def _distribution(g, node, title, url, media, data: bytes, compress=None):
+    g.add((node, RDF.type, DCAT.Distribution))
+    g.add((node, R.DCT.title, Literal(title)))
+    g.add((node, DCAT.downloadURL, url))
+    g.add((node, DCAT.mediaType, URIRef(MEDIA + media)))
+    if compress:
+        g.add((node, DCAT.compressFormat, URIRef(MEDIA + compress)))
+    g.add((node, DCAT.byteSize, Literal(len(data), datatype=XSD.nonNegativeInteger)))
+    checksum = URIRef(f"{node}/sha256")
+    g.add((node, SPDX.checksum, checksum))
+    g.add((checksum, RDF.type, SPDX.Checksum))
+    g.add((checksum, SPDX.algorithm, SPDX.checksumAlgorithm_sha256))
+    g.add((checksum, SPDX.checksumValue, Literal(hashlib.sha256(data).hexdigest(), datatype=XSD.hexBinary)))
+
+
+def _bind(g):
+    for p, ns in (("dcat", DCAT), ("void", VOID), ("spdx", SPDX), ("dct", R.DCT), ("prov", R.PROV), ("xsd", XSD)):
+        g.bind(p, ns)
+    return g
+
+
+def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, vocab: bytes) -> rdflib.Graph:
+    """The DCAT + VoID description of one release."""
+    g = _bind(rdflib.Graph())
+    d = release_iri(version)
+    for t in (DCAT.Dataset, VOID.Dataset):
+        g.add((d, RDF.type, t))
+    g.add((d, R.DCT.title, Literal(f"{TITLE} {version}")))
+    g.add((d, R.DCT.description, Literal(
+        "The facts of every published soa-tables transcription, one named graph per transcription: printed SoA "
+        "tables, rows, columns, cells and notes, the cross-table items consolidation made of them, page provenance "
+        "and review decisions. Transcript, not interpretation.")))
+    g.add((d, R.DCT.issued, Literal(version[:10], datatype=XSD.date)))
+    g.add((d, DCAT.version, Literal(version)))
+    g.add((d, R.DCT.license, LICENSE))
+    g.add((d, R.DCT.creator, Literal(CREATOR)))
+    g.add((d, DCAT.inSeries, SERIES))
+    if prev:
+        g.add((d, DCAT.prev, release_iri(prev)))
+    g.add((d, R.DCT.conformsTo, URIRef(f"https://raw.githubusercontent.com/kerfors/soa-tables/{code_commit}/{SHAPES_PATH}")))
+    g.add((d, R.PROV.wasDerivedFrom, URIRef(f"https://github.com/{GITHUB}/tree/{collections_commit}")))
+    g.add((d, VOID.triples, Literal(sum(counts.values()))))
+    for ns in VOCABULARIES:
+        g.add((d, VOID.vocabulary, URIRef(ns)))
+    for graph_iri, n in sorted(counts.items()):
+        g.add((d, R.DCT.hasPart, URIRef(graph_iri)))
+        g.add((URIRef(graph_iri), VOID.triples, Literal(n)))
+    nq_node, vocab_node = URIRef(f"{d}/nquads"), URIRef(f"{d}/vocabulary")
+    g.add((d, DCAT.distribution, nq_node))
+    g.add((d, DCAT.distribution, vocab_node))
+    _distribution(g, nq_node, "All transcription graphs, N-Quads, gzipped", download_url(version, nq_name(version)),
+                  "application/n-quads", nq, compress="application/gzip")
+    _distribution(g, vocab_node, "The vocabulary: terms, shapes and concept schemes (Turtle)",
+                  download_url(version, VOCAB_NAME), "text/turtle", vocab)
+    return g
+
+
+def index(releases: Path) -> rdflib.Graph:
+    """The series and every release under releases/, from their descriptions."""
+    g = _bind(rdflib.Graph())
+    versions = sorted((p.name for p in releases.iterdir() if (p / "dataset.ttl").is_file()), key=version_key)
+    g.add((SERIES, RDF.type, DCAT.DatasetSeries))
+    g.add((SERIES, R.DCT.title, Literal(TITLE)))
+    g.add((SERIES, R.DCT.license, LICENSE))
+    g.add((SERIES, R.DCT.creator, Literal(CREATOR)))
+    if versions:
+        g.add((SERIES, DCAT.first, release_iri(versions[0])))
+        g.add((SERIES, DCAT.last, release_iri(versions[-1])))
+    for v in versions:
+        d = rdflib.Graph().parse(releases / v / "dataset.ttl", format="turtle")
+        node = release_iri(v)
+        g.add((node, DCAT.inSeries, SERIES))
+        for p in (DCAT.version, R.DCT.issued, R.DCT.title, VOID.triples):
+            g.add((node, p, d.value(node, p)))
+    return g
+
+
+def build(version: str, top: Path, releases: Path, out: Path, code_repo: Path) -> dict:
+    """Write the release (no repository checks): description and index under releases/, assets under out/."""
+    trigs = transcription_trigs(top)
+    nq, counts, codes = dump(trigs)
+    if len(codes) != 1:
+        raise ValueError(f"graphs built against {len(codes)} code commits {sorted(codes)}: rebuild every TriG first")
+    code_commit = codes.pop()
+    vocab = _git(code_repo, "show", f"{code_commit}:{SHAPES_PATH}").encode("utf-8")
+    earlier = sorted((p.name for p in releases.iterdir() if (p / "dataset.ttl").is_file()), key=version_key) \
+        if releases.is_dir() else []
+    prev = earlier[-1] if earlier else None
+    collections_commit = _git(top, "rev-parse", "HEAD").strip()
+    (releases / version).mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / nq_name(version)).write_bytes(nq)
+    (out / VOCAB_NAME).write_bytes(vocab)
+    desc = describe(version, prev, collections_commit, code_commit, counts, nq, vocab)
+    (releases / version / "dataset.ttl").write_text(desc.serialize(format="turtle"), encoding="utf-8")
+    (releases / "index.ttl").write_text(index(releases).serialize(format="turtle"), encoding="utf-8")
+    return {"quads": sum(counts.values()), "graphs": len(counts), "code_commit": code_commit,
+            "collections_commit": collections_commit, "prev": prev, "nq_bytes": len(nq)}
+
+
+def check(version: str, top: Path, releases: Path):
+    if not VERSION_RE.match(version):
+        raise SystemExit(f"{version!r}: a version is YYYY-MM-DD, or YYYY-MM-DD.N (N >= 2) for a later one that day")
+    if (releases / version).exists():
+        raise SystemExit(f"release {version} exists: {releases / version}")
+    earlier = [p.name for p in releases.iterdir()] if releases.is_dir() else []
+    later = [v for v in earlier if VERSION_RE.match(v) and version_key(v) >= version_key(version)]
+    if later:
+        raise SystemExit(f"{version} is not later than release(s) {sorted(later, key=version_key)}")
+    for repo in (Path(config.REPO_ROOT), top):
+        if _git(repo, "status", "--porcelain"):
+            raise SystemExit(f"{repo} has uncommitted changes")
+    env = {**os.environ, "SOA_TABLES_COLLECTIONS": str(top / "collections")}
+    tests = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_rdf.py",
+                            "-k", "committed_trig or trig_built_for_every"], cwd=config.REPO_ROOT, env=env)
+    if tests.returncode:
+        raise SystemExit("the committed TriG checks failed: no release")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("version")
+    ap.add_argument("out", type=Path, help="folder for the two release assets (not in either repository)")
+    args = ap.parse_args(argv)
+    top = config.COLLECTIONS_ROOT.parent
+    releases = top / "releases"
+    check(args.version, top, releases)
+    info = build(args.version, top, releases, args.out, Path(config.REPO_ROOT))
+    v = args.version
+    print(f"Release {v}: {info['graphs']} graphs, {info['quads']:,} quads, {info['nq_bytes']:,} bytes gzipped; "
+          f"code {info['code_commit'][:7]}, collections {info['collections_commit'][:7]}, previous {info['prev']}.")
+    print(f"Written: {releases / v / 'dataset.ttl'}, {releases / 'index.ttl'}, {args.out / nq_name(v)}, "
+          f"{args.out / VOCAB_NAME}")
+    print("\nAfter the releases/ commit is pushed, create the release:")
+    print(f'gh release create {v} --repo {GITHUB} --target main --title "{TITLE} {v}" \\\n'
+          f'  --notes "Description: https://kerfors.github.io/soa-tables/id/dataset/{v}" \\\n'
+          f"  {args.out / nq_name(v)} {args.out / VOCAB_NAME} {releases / v / 'dataset.ttl'}")
+
+
+if __name__ == "__main__":
+    main()

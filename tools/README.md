@@ -109,6 +109,7 @@ Not part of the re-extraction harness.
 |---|---|
 | `build_explainer.py` | builds `docs/schema-chain.html`, the infographic of the schemas, from `schemas/*.json` and `explainer_schema_chain.template.html`; every field path the page names is checked against its schema, and a path that no longer exists stops the build. Run it after a schema change |
 | `review_cycle.py` | the review cycle after a review decision: rebuild, restore timestamp-only files, data commit, TriG + pytest, TriG commit — see below |
+| `release.py` | a versioned release of the RDF (B57): `release.py VERSION OUT` checks both repositories and the committed TriG, then writes `releases/{VERSION}/dataset.ttl` and `releases/index.ttl` in the collections and the two assets (N-Quads, vocabulary) to OUT, and prints the `gh release create` command. See `documents/rdf-interface.md`, Releases |
 
 ## Review cycle (after a review decision)
 

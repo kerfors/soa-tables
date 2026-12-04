@@ -187,6 +187,28 @@ The page also embeds the vocabulary (the shapes file) and loads it as graph `<ur
 a concept's `skos:notation` from there. `tests/test_sparql_page.py` parses the queries, checks the page embeds them and
 the vocabulary, and runs them with rdflib on the collections checkout.
 
+## Releases
+
+A release freezes one state of the RDF under a version, to cite, download as one file and compare (B57). It does not
+replace the TriG files, `sparql.html` or the resolver, which always show the current state.
+
+- Version: the release date `YYYY-MM-DD`, or `YYYY-MM-DD.N` (N ≥ 2) for a later release the same day. The git tag in
+  soa-tables-collections is the same string.
+- Assets of the GitHub release: `soa-tables-{version}.nq.gz` (every transcription graph, N-Quads, lines sorted, gzip
+  without a timestamp: same graphs, same bytes), `soa-tables-vocabulary.ttl` (the shapes file at the graphs' code
+  commit) and `dataset.ttl`.
+- Description: `releases/{version}/dataset.ttl` in soa-tables-collections, DCAT and VoID on one node `{B}dataset/{version}`:
+  title, issued, version, licence CC-BY-4.0, creator, `dcat:inSeries {B}dataset`, `dcat:prev` the release before,
+  `dct:conformsTo` the shapes at the code commit, `prov:wasDerivedFrom` the collections commit, `void:triples`,
+  `void:vocabulary`, `dct:hasPart` each transcription graph with its own `void:triples`, and two distributions
+  (`{B}dataset/{version}/nquads`, `/vocabulary`) with download URL, media type, byte size and sha256.
+  `releases/index.ttl` describes the series `{B}dataset` (`dcat:DatasetSeries`, first, last) and every release in it.
+- Made with `tools/release.py VERSION OUT`, which refuses unless the version is new and later, both repositories are
+  clean, all graphs carry one code commit, and the committed TriG checks pass. Kerstin creates the GitHub release with
+  the printed command after the `releases/` commit is pushed. `tests/test_release.py` builds two releases into a
+  temporary folder and checks bytes, counts, checksums, IRIs and the series.
+- The resolver renders `{B}dataset` and `{B}dataset/{version}` (and its distributions) from those files.
+
 ## Resolving IRIs
 
 The soa-tables Pages site has no file under `id/`, so GitHub Pages answers every IRI with `docs/404.html`. That page

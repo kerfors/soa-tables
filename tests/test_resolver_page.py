@@ -50,6 +50,13 @@ def test_page_versions_term_pages_by_commit():
     assert "terms/codeCommit> ?c" in text
 
 
+def test_page_renders_releases():
+    """B57: {B}dataset and {B}dataset/{version} come from the committed descriptions on the collections site."""
+    text = page_text()
+    assert 'iri === BASE + "dataset" || iri.startsWith(BASE + "dataset/")' in text
+    assert "`${COLL}releases/${version}/dataset.ttl`" in text and "`${COLL}releases/index.ttl`" in text
+
+
 def page_queries():
     """Every SPARQL query the page sends: the template literals passed to store.query, with ${INCOMING_CAP + 1} as a
     number and every other ${...} as a term IRI."""
