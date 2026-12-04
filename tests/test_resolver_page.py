@@ -1,0 +1,64 @@
+"""
+The IRI resolver page docs/404.html on the soa-tables Pages site.
+
+GitHub Pages serves docs/404.html for any missing path; the page renders IRIs under identity.BASE from the published
+TriG in the browser. What can be checked here, without a browser:
+- the page uses the same Oxigraph version as the SPARQL page, and the same base as identity.py;
+- every register IRI is under the base;
+- the routing rule against the collections TriG (skipped when none is built): every IRI under the base that a TriG
+  states something about, or links to, is the protocol's study IRI or starts with its file IRI -- the two ways the
+  page finds a protocol in register.csv. A new IRI kind outside the rule fails here.
+"""
+
+import csv
+import re
+
+import pytest
+
+from soa_tables import config, identity
+from soa_tables.sparql_page import OXIGRAPH_VERSION
+
+rdflib = pytest.importorskip("rdflib")
+
+PAGE = config.REPO_ROOT / "docs" / "404.html"
+REGISTER = config.COLLECTIONS_ROOT.parent / "register.csv"
+TRIGS = sorted(config.COLLECTIONS_ROOT.glob("*/protocols/*/soa-tables/rdf/*_facts.trig"))
+TERMS = identity.BASE + "terms/"
+
+
+def page_text():
+    return PAGE.read_text(encoding="utf-8")
+
+
+def test_page_pins_the_same_oxigraph_as_the_sparql_page():
+    pins = re.findall(r"cdn\.jsdelivr\.net/npm/oxigraph@([^/]+)/web\.js", page_text())
+    assert pins == [OXIGRAPH_VERSION]
+
+
+def test_page_base_is_the_identity_base():
+    assert re.findall(r'const BASE = "([^"]+)";', page_text()) == [identity.BASE]
+
+
+def register_rows():
+    if not REGISTER.is_file():
+        pytest.skip(f"no register.csv at {REGISTER.parent}")
+    with REGISTER.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def test_register_iris_are_under_the_base():
+    for r in register_rows():
+        assert r["study_iri"].startswith(identity.BASE + "study/"), r
+        assert r["file_iri"].startswith(identity.BASE + "sha256/"), r
+
+
+@pytest.mark.parametrize("trig", TRIGS, ids=[f"{t.parents[4].name}/{t.parents[2].name}" for t in TRIGS])
+def test_every_iri_under_the_base_routes_to_its_protocol(trig):
+    row = {(r["collection"], r["protocol_key"]): r for r in register_rows()}[(trig.parents[4].name, trig.parents[2].name)]
+    ds = rdflib.Dataset()
+    ds.parse(trig, format="trig")
+    iris = {str(t) for s, _, o, _ in ds.quads() for t in (s, o)
+            if isinstance(t, rdflib.URIRef) and str(t).startswith(identity.BASE) and not str(t).startswith(TERMS)}
+    unrouted = sorted(i for i in iris
+                      if i != row["study_iri"] and i != row["file_iri"] and not i.startswith(row["file_iri"] + "/"))
+    assert unrouted == []

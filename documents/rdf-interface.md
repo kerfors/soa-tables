@@ -159,3 +159,13 @@ from jsdelivr) and runs SPARQL in the browser. Its example queries are `schemas/
 consumer asks; they match inside `GRAPH ?g { … }`, so they give the same rows in any store whatever its default graph.
 `tests/test_sparql_page.py` parses them, checks the page embeds them, and runs them with rdflib on the collections
 checkout.
+
+## Resolving IRIs
+
+The soa-tables Pages site has no file under `id/`, so GitHub Pages answers every IRI with `docs/404.html`. That page
+renders the resource in the browser: a study IRI is found by `study_iri` in `register.csv`, every other instance IRI
+by the `file_iri` it starts with; the page loads that one TriG into Oxigraph and shows the types, the properties
+(IRIs link onwards), what refers to the resource, and for a Page the rendered image from the published SoA excerpt.
+`{B}terms/…` IRIs are rendered from the shapes file on main (label, comment, the shapes that use the term). An
+excluded protocol shows its reason. The HTTP status stays 404: the page is for people; programs read the TriG or use
+`sparql.html`. `tests/test_resolver_page.py` checks the routing rule against every TriG.

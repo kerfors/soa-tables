@@ -29,6 +29,7 @@ IRIs are therefore minted from what is printed and where, by code, never by the 
 - `{B}` is the base: `https://kerfors.github.io/soa-tables/id/`, permanent (decided 2026-12-04, B33; w3id is not
   pursued). The SoA-specific terms (`st:`) live under `{B}terms/`; provenance and document structure use standard
   terms (`rdf-interface.md`, Vocabularies).
+  The IRIs resolve for people through the site's not-found page (`rdf-interface.md`, Resolving IRIs).
 - `{hex}` is the SHA-256 of the protocol's file of record, all 64 characters, lowercase: the file as published,
   not a personal or annotated copy. `{M}` is that file's IRI.
 - Nothing under `{M}` changes, because the bytes cannot. A new protocol version is a new file and a new `{M}`.

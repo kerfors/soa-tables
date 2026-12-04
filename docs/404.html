@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>soa-tables</title>
+<style>
+  body { font: 14px/1.45 system-ui, -apple-system, sans-serif; margin: 0; color: #222; }
+  header { padding: 1em 1.5em; border-bottom: 1px solid #ddd; }
+  header h1 { margin: 0; font-size: 1.3em; word-break: break-all; }
+  main { padding: 0 1.5em 2em; max-width: 1200px; }
+  .sub, .note { color: #555; }
+  .note { font-size: 13px; }
+  #status { font: 12px/1.4 ui-monospace, monospace; color: #555; }
+  table { border-collapse: collapse; font-size: 13px; margin-top: .5em; }
+  td, th { border: 1px solid #ccc; padding: 3px 7px; text-align: left; vertical-align: top; }
+  th { background: #f0f0f0; }
+  td.p { white-space: nowrap; }
+  .lbl { color: #555; }
+  img.page { max-width: 100%; border: 1px solid #ccc; margin-top: .5em; }
+  ul.ctx { padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">soa-tables</h1>
+  <div class="sub" id="subtitle"></div>
+</header>
+<main>
+  <p id="status">Resolving&hellip;</p>
+  <div id="out"></div>
+  <p class="note">This page is the soa-tables site's not-found page: it renders IRIs under
+    <code>https://kerfors.github.io/soa-tables/id/</code> from the published TriG, in your browser. The HTTP status
+    stays 404; programs should read the TriG or query it with <a href="/soa-tables-collections/sparql.html">SPARQL in
+    the browser</a>. <a href="/soa-tables/">soa-tables home</a>.</p>
+</main>
+
+<script type="module">
+import init, * as ox from "https://cdn.jsdelivr.net/npm/oxigraph@0.5.13/web.js";
+
+const BASE = "https://kerfors.github.io/soa-tables/id/";
+const ID_PATH = "/soa-tables/id/";
+const COLL = "/soa-tables-collections/";
+const SHAPES = "https://raw.githubusercontent.com/kerfors/soa-tables/main/schemas/rdf/soa-tables-facts.shacl.ttl";
+const PREFIXES = [
+  ["st:", BASE + "terms/"],
+  ["prov:", "http://www.w3.org/ns/prov#"],
+  ["dct:", "http://purl.org/dc/terms/"],
+  ["fabio:", "http://purl.org/spar/fabio/"],
+  ["doco:", "http://purl.org/spar/doco/"],
+  ["rdf:", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"],
+  ["rdfs:", "http://www.w3.org/2000/01/rdf-schema#"],
+  ["sh:", "http://www.w3.org/ns/shacl#"],
+  ["xsd:", "http://www.w3.org/2001/XMLSchema#"],
+  ["id:", BASE],
+];
+const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+const INCOMING_CAP = 300;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const short = (v) => { for (const [p, ns] of PREFIXES) if (v.startsWith(ns)) return p + v.slice(ns.length); return v; };
+const href = (iri) => iri.startsWith(BASE) ? ID_PATH + iri.slice(BASE.length) : iri;
+addEventListener("unhandledrejection", (e) => {
+  if (e.reason && e.reason.message === "stop") { e.preventDefault(); return; }  // rendered; nothing more to do
+  $("status").textContent = "Failed: " + e.reason;
+});
+
+function parseCsv(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const [head, ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+}
+
+async function get(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.text();
+}
+
+function done(title, subtitle, html, status = "") {
+  document.title = title + " — soa-tables";
+  $("title").textContent = title;
+  $("subtitle").innerHTML = subtitle;
+  $("out").innerHTML = html;
+  $("status").textContent = status;
+}
+
+// ---------------------------------------------------------------- not under /id/
+const path = decodeURIComponent(location.pathname);
+if (!path.startsWith(ID_PATH)) {
+  done("Page not found", "", `<p>There is no page at <code>${esc(path)}</code>.</p>`);
+  throw new Error("stop");
+}
+const iri = BASE + path.slice(ID_PATH.length);
+$("title").textContent = iri;
+
+await init();
+const store = new ox.Store();
+store.load(await get(SHAPES), { format: "text/turtle", to_graph_name: ox.namedNode("urn:shapes") });
+const termLabel = new Map(), termComment = new Map();
+for (const b of store.query(`PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+  SELECT ?t ?l ?c WHERE { GRAPH <urn:shapes> { ?t rdfs:label ?l OPTIONAL { ?t rdfs:comment ?c } } }`)) {
+  termLabel.set(b.get("t").value, b.get("l").value);
+  if (b.get("c")) termComment.set(b.get("t").value, b.get("c").value);
+}
+
+function termCell(t) {
+  const c = termComment.get(t);
+  return `<a href="${esc(href(t))}"${c ? ` title="${esc(c)}"` : ""}>${esc(short(t))}</a>`;
+}
+
+let labels = new Map();
+function objectCell(term) {
+  if (term.termType === "NamedNode") {
+    const l = labels.get(term.value) || termLabel.get(term.value);
+    return `<a href="${esc(href(term.value))}" title="${esc(term.value)}">${esc(short(term.value))}</a>` +
+      (l ? ` <span class="lbl">${esc(l)}</span>` : "");
+  }
+  if (term.termType === "Literal") {
+    const dt = term.datatype && term.datatype.value;
+    const show = dt && !dt.endsWith("#string") && !dt.endsWith("#langString");
+    return esc(term.value) + (show ? ` <span class="lbl">(${esc(short(dt))})</span>` : "");
+  }
+  return esc(term.value);
+}
+
+function propertyTable(rows, head) {
+  if (!rows.length) return "<p class=\"note\">None.</p>";
+  let h = `<table><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr>`;
+  for (const r of rows) h += `<tr>${r.map((c, i) => `<td${i === 0 ? ' class="p"' : ""}>${c}</td>`).join("")}</tr>`;
+  return h + "</table>";
+}
+
+// ---------------------------------------------------------------- terms
+if (iri.startsWith(BASE + "terms/")) {
+  const out = store.query(`SELECT ?p ?o WHERE { GRAPH <urn:shapes> { <${iri}> ?p ?o } } ORDER BY ?p`);
+  if (!out.length) {
+    done(short(iri), "Term", `<p>No term <code>${esc(iri)}</code> in the vocabulary
+      (<a href="${SHAPES}">soa-tables-facts.shacl.ttl</a>).</p>`);
+    throw new Error("stop");
+  }
+  const used = store.query(`PREFIX sh: <http://www.w3.org/ns/shacl#>
+    SELECT DISTINCT ?cls ?how WHERE { GRAPH <urn:shapes> {
+      { ?shape sh:targetClass ?cls ; sh:property/sh:path <${iri}> . BIND("property of" AS ?how) }
+      UNION { ?shape sh:targetClass ?cls ; sh:property [ sh:path ?p ; sh:class <${iri}> ] . BIND("value of a property of" AS ?how) }
+    } } ORDER BY ?how ?cls`);
+  done(short(iri), esc(termLabel.get(iri) || "") + " &mdash; term of the soa-tables vocabulary",
+    `<h2>Definition</h2>` + propertyTable(out.map((b) => [termCell(b.get("p").value), objectCell(b.get("o"))]), ["property", "value"]) +
+    `<h2>Used in the shapes</h2>` + propertyTable(used.map((b) => [esc(b.get("how").value), objectCell(b.get("cls"))]), ["how", "class"]) +
+    `<p class="note">From <a href="${SHAPES}">schemas/rdf/soa-tables-facts.shacl.ttl</a> on main. Terms:
+      <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.</p>`);
+  throw new Error("stop");
+}
+
+// ---------------------------------------------------------------- instances: find the protocol
+const register = parseCsv(await get(COLL + "register.csv"));
+const row = register.find((r) => r.study_iri === iri) ||
+  register.find((r) => iri === r.file_iri || iri.startsWith(r.file_iri + "/"));
+if (!row) {
+  done("Not found", "", `<p>No protocol in the <a href="${COLL}register.csv">register</a> has
+    <code>${esc(iri)}</code>. IRIs are <code>${esc(BASE)}study/{key}</code> or start with a file IRI
+    <code>${esc(BASE)}sha256/{hex}</code>.</p>`);
+  throw new Error("stop");
+}
+const protoDir = `${COLL}collections/${row.collection}/protocols/${row.protocol_key}/`;
+const trigUrl = `${protoDir}soa-tables/rdf/${row.protocol_key}_facts.trig`;
+const ctx = `<h2>Context</h2><ul class="ctx">
+  <li>Study <a href="${esc(href(row.study_iri))}">${esc(row.protocol_key)}</a>, collection
+    <a href="${COLL}collections/${esc(row.collection)}/index.html">${esc(row.collection)}</a></li>
+  <li>File of record <a href="${esc(href(row.file_iri))}">${esc(short(row.file_iri))}</a>
+    (${esc(row.source_file)}, <a href="${esc(row.source_url)}">source</a>)</li>
+  ${row.excluded_reason ? "" : `<li>Transcription facts: <a href="${trigUrl}">${esc(row.protocol_key)}_facts.trig</a>;
+    query all protocols: <a href="${COLL}sparql.html">SPARQL in the browser</a></li>`}
+</ul>`;
+if (row.excluded_reason) {
+  done(short(iri), `Protocol ${esc(row.protocol_key)}, collection ${esc(row.collection)}`,
+    `<p>This protocol has no transcription: <strong>${esc(row.excluded_reason)}</strong>.</p>` + ctx);
+  throw new Error("stop");
+}
+
+const t0 = performance.now();
+store.load(await get(trigUrl), { format: "application/trig" });
+for (const b of store.query(`PREFIX st: <${BASE}terms/> PREFIX dct: <http://purl.org/dc/terms/>
+  SELECT ?s ?l WHERE { GRAPH ?g { ?s st:name|dct:title|st:compositeLabel|st:propertyName|dct:identifier|st:marker ?l } }`)) {
+  if (!labels.has(b.get("s").value)) labels.set(b.get("s").value, b.get("l").value);
+}
+
+const out = store.query(`SELECT ?p ?o WHERE { GRAPH ?g { <${iri}> ?p ?o } }`);
+const incoming = store.query(`SELECT ?s ?p WHERE { GRAPH ?g { ?s ?p <${iri}> } } ORDER BY ?p ?s LIMIT ${INCOMING_CAP + 1}`);
+if (!out.length && !incoming.length) {
+  done("Not in this transcription", `Protocol ${esc(row.protocol_key)}`,
+    `<p><code>${esc(iri)}</code> is under this protocol's file IRI, but the transcription has no statement about it.</p>` + ctx);
+  throw new Error("stop");
+}
+
+const types = out.filter((b) => b.get("p").value === RDF_TYPE).map((b) => b.get("o").value);
+const stType = types.find((t) => t.startsWith(BASE + "terms/"));
+const rest = out.filter((b) => b.get("p").value !== RDF_TYPE)
+  .sort((a, b) => short(a.get("p").value).localeCompare(short(b.get("p").value)) || a.get("o").value.localeCompare(b.get("o").value, "en", { numeric: true }));
+
+let pageHtml = "";
+if (stType === BASE + "terms/Page") {
+  const n = Number(out.find((b) => b.get("p").value === BASE + "terms/pageNumber").get("o").value);
+  const pages = JSON.parse(await get(`${protoDir}${row.protocol_key}_soa_pages/pages.json`)).pages;
+  const p = pages.find((x) => x.physical_page === n);
+  pageHtml = p
+    ? `<h2>Printed page</h2><p class="note">Page ${n} of the file of record, as rendered in the published SoA excerpt.</p>
+       <a href="${protoDir}${row.protocol_key}_soa_pages/${p.file}"><img class="page" src="${protoDir}${row.protocol_key}_soa_pages/${p.file}" alt="Page ${n}"></a>`
+    : `<p class="note">Page ${n} is not in the published SoA excerpt, so there is no rendered image.</p>`;
+}
+
+const label = labels.get(iri);
+done(label || short(iri),
+  `<span title="${esc(iri)}">${esc(iri)}</span><br>` +
+  types.map((t) => termCell(t)).join(", ") + (stType && termLabel.get(stType) ? ` &mdash; ${esc(termLabel.get(stType))}` : ""),
+  `<h2>Properties</h2>` + propertyTable(rest.map((b) => [termCell(b.get("p").value), objectCell(b.get("o"))]), ["property", "value"]) +
+  pageHtml +
+  `<h2>Referred to by</h2>` +
+  propertyTable(incoming.slice(0, INCOMING_CAP).map((b) => [termCell(b.get("p").value), objectCell(b.get("s"))]), ["property", "subject"]) +
+  (incoming.length > INCOMING_CAP ? `<p class="note">First ${INCOMING_CAP} shown.</p>` : "") +
+  ctx,
+  `Rendered from ${row.protocol_key}_facts.trig in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
+</script>
+</body>
+</html>
