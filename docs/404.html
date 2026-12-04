@@ -151,7 +151,7 @@ if (iri.startsWith(BASE + "terms/")) {
       (<a href="${SHAPES}">soa-tables-facts.shacl.ttl</a>).</p>`);
     throw new Error("stop");
   }
-  const used = store.query(`PREFIX sh: <http://www.w3.org/ns/shacl#>
+  const used = store.query(`PREFIX sh: <http://www.w3.org/ns/shacl#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
     SELECT DISTINCT ?cls ?how WHERE { GRAPH <urn:shapes> {
       { ?shape sh:targetClass ?cls ; sh:property/sh:path <${iri}> . BIND("property of" AS ?how) }
       UNION { ?shape sh:targetClass ?cls ; sh:property [ sh:path ?p ; sh:class <${iri}> ] . BIND("value of a property of" AS ?how) }

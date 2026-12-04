@@ -39,6 +39,33 @@ def test_page_base_is_the_identity_base():
     assert re.findall(r'const BASE = "([^"]+)";', page_text()) == [identity.BASE]
 
 
+def page_queries():
+    """Every SPARQL query the page sends: the template literals passed to store.query, with ${INCOMING_CAP + 1} as a
+    number and every other ${...} as a term IRI."""
+    out = []
+    for q in re.findall(r"store\.query\(`(.*?)`\)", page_text(), re.S):
+        q = q.replace("${INCOMING_CAP + 1}", "301")
+        out.append(re.sub(r"\$\{[^}]*\}", TERMS + "TableType", q))
+    return out
+
+
+def test_page_queries_found():
+    assert len(page_queries()) >= 4
+
+
+@pytest.mark.parametrize("n", range(len(page_queries())))
+def test_page_query_parses_and_declares_its_prefixes(n):
+    """Oxigraph stops on an undeclared prefix, rdflib does not (it binds rdf:, rdfs:, xsd: … by default), so the
+    prefixes are checked here: every prefix a query uses is declared in it."""
+    from rdflib.plugins.sparql import prepareQuery
+    q = page_queries()[n]
+    prepareQuery(q)
+    body = re.sub(r'<[^>]*>|"[^"]*"', " ", q)
+    declared = set(re.findall(r"PREFIX\s+([A-Za-z]*):", q))
+    used = set(re.findall(r"(?<![\w:])([A-Za-z][\w-]*):[A-Za-z_]", body)) - {"PREFIX"}
+    assert used <= declared, f"undeclared prefixes {sorted(used - declared)} in: {q[:120]}"
+
+
 def register_rows():
     if not REGISTER.is_file():
         pytest.skip(f"no register.csv at {REGISTER.parent}")
