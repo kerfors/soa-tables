@@ -1,0 +1,18 @@
+# Matches across everything loaded: the two rows, kind, review status, and the decision if any.
+PREFIX st: <https://kerfors.github.io/soa-tables/id/terms/>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?studyKey ?status ?kind ?score ?nameA ?nameB ?op ?reason
+WHERE {
+  GRAPH ?g {
+    ?tr a st:Transcription ; st:aboutStudy/dct:identifier ?studyKey .
+    ?m a st:Match ; st:matchKind ?kind ; st:reviewStatus ?status ;
+       st:matchedRow ?a, ?b .
+    FILTER (STR(?a) < STR(?b))
+    OPTIONAL { ?a st:name ?nameA }
+    OPTIONAL { ?b st:name ?nameB }
+    OPTIONAL { ?m st:score ?score }
+    OPTIONAL { ?m st:decidedBy ?d . ?d st:op ?op . OPTIONAL { ?d st:reason ?reason } }
+  }
+}
+ORDER BY ?studyKey DESC(?status) ?nameA

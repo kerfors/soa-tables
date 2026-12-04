@@ -1,0 +1,8 @@
+# Triples per class, over everything loaded. A check that the load worked.
+PREFIX st: <https://kerfors.github.io/soa-tables/id/terms/>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?type (COUNT(?s) AS ?n)
+WHERE { GRAPH ?g { ?s a ?type } }
+GROUP BY ?type
+ORDER BY DESC(?n) ?type

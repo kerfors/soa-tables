@@ -1,0 +1,18 @@
+# Activities of one study, with their source rows and pages.
+PREFIX st: <https://kerfors.github.io/soa-tables/id/terms/>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?order ?activity ?name ?table ?rowPosition ?page
+WHERE {
+  VALUES ?key { "NCT01797120" }
+  GRAPH ?g {
+    ?tr a st:Transcription ; st:aboutStudy ?study .
+    ?study dct:identifier ?key .
+    ?activity a st:UnifiedActivity ; st:displayOrder ?order ; prov:wasDerivedFrom ?row .
+    OPTIONAL { ?activity st:name ?name }
+    ?row dct:isPartOf ?t ; st:rowPosition ?rowPosition .
+    ?t st:tableNumber ?table .
+    OPTIONAL { ?row st:onPage/st:pageNumber ?page }
+  }
+}
+ORDER BY ?order ?table ?rowPosition

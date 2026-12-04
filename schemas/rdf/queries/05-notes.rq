@@ -1,0 +1,25 @@
+# Notes of one study and what they refer to.
+PREFIX st: <https://kerfors.github.io/soa-tables/id/terms/>
+PREFIX dct: <http://purl.org/dc/terms/>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+SELECT ?marker ?type ?text ?refers ?target ?label
+WHERE {
+  VALUES ?key { "NCT01797120" }
+  GRAPH ?g {
+    ?tr a st:Transcription ; st:aboutStudy ?study .
+    ?study dct:identifier ?key .
+    ?note a st:UnifiedAnnotation ; st:annotationType ?type .
+    OPTIONAL { ?note st:text ?text }
+    OPTIONAL { ?note prov:wasDerivedFrom/st:marker ?marker }
+    OPTIONAL {
+      VALUES (?p ?refers) {
+        (st:refersToActivity "activity") (st:refersToColumn "column")
+        (st:refersToCell "cell") (st:refersToProperty "property")
+        (st:documentReference "document")
+      }
+      ?note ?p ?target .
+      OPTIONAL { ?target st:name|st:compositeLabel|st:propertyName|st:target ?label }
+    }
+  }
+}
+ORDER BY ?marker ?refers ?label

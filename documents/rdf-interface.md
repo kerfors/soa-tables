@@ -150,3 +150,12 @@ Tests (need `rdflib`, a runtime dependency, and `pyshacl` from the `test` extra;
 
 Per-protocol TriG files are published in the collections repository beside the other outputs:
 `collections/{collection}/protocols/{protocol}/soa-tables/rdf/{protocol}_facts.trig`.
+
+## Query in the browser
+
+`sparql.html` at the collections site root (written by `soa_tables.sparql_page`, also run by
+`tools/review_cycle.py rebuild`) loads every TriG listed in `register.csv` into Oxigraph (WebAssembly, version pinned
+from jsdelivr) and runs SPARQL in the browser. Its example queries are `schemas/rdf/queries/*.rq`, one per question a
+consumer asks; they match inside `GRAPH ?g { … }`, so they give the same rows in any store whatever its default graph.
+`tests/test_sparql_page.py` parses them, checks the page embeds them, and runs them with rdflib on the collections
+checkout.

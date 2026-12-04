@@ -1,0 +1,70 @@
+"""
+SPARQL Page Generator
+
+Writes sparql.html at the collections repository root: a static page that
+reads register.csv, fetches every protocol's TriG and loads it into an
+in-browser Oxigraph store (WebAssembly, pinned from jsdelivr), with the
+example queries in an editor. The example queries are the .rq files in
+schemas/rdf/queries/, embedded in the page; tests/test_sparql_page.py runs
+the same files with rdflib. The page holds no data and no timestamp: it
+changes only when the queries, the template or the Oxigraph version change.
+"""
+
+import json
+
+from .base import PipelineStepBase
+from . import config
+
+OXIGRAPH_VERSION = "0.5.13"
+QUERIES_DIR = config.REPO_ROOT / "schemas" / "rdf" / "queries"
+TEMPLATE = config.PKG_DIR / "sparql_page.template.html"
+
+
+def load_queries() -> list:
+    """The example queries, in file-name order: name, title (first comment line), text."""
+    queries = []
+    for path in sorted(QUERIES_DIR.glob("*.rq")):
+        text = path.read_text(encoding="utf-8")
+        first = text.splitlines()[0]
+        if not first.startswith("# "):
+            raise ValueError(f"{path.name}: the first line must be a '# ' comment saying what the query answers")
+        queries.append({"name": path.stem, "title": first[2:].strip(), "text": text})
+    if not queries:
+        raise ValueError(f"no .rq files in {QUERIES_DIR}")
+    return queries
+
+
+def generate_sparql_page_html() -> str:
+    """Build the page HTML from the template, the queries and the pinned Oxigraph version."""
+    queries_json = json.dumps(load_queries(), ensure_ascii=False, indent=1).replace("</", "<\\/")
+    return (TEMPLATE.read_text(encoding="utf-8")
+            .replace("__OXIGRAPH_VERSION__", OXIGRAPH_VERSION)
+            .replace("__QUERIES_JSON__", queries_json))
+
+
+class SparqlPageStep(PipelineStepBase):
+    """Generate the collections-repo root sparql.html."""
+
+    step_name = "sparql_page"
+
+    def execute(self, data: dict) -> dict:
+        try:
+            html = generate_sparql_page_html()
+            output_file = config.COLLECTIONS_ROOT.parent / "sparql.html"
+            output_file.write_text(html, encoding="utf-8")
+            self._analytics.increment("sparql_page_generated")
+            return {"output_file": str(output_file), "status": "success"}
+        except Exception as e:
+            self._log_error(f"SPARQL page generation failed: {e}")
+            return {"output_file": None, "status": "failed", "error": str(e)}
+
+
+def main():
+    html = generate_sparql_page_html()
+    output_file = config.COLLECTIONS_ROOT.parent / "sparql.html"
+    output_file.write_text(html, encoding="utf-8")
+    print(f"Wrote {output_file}")
+
+
+if __name__ == "__main__":
+    main()

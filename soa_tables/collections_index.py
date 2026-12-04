@@ -87,7 +87,8 @@ def generate_collections_index_html() -> str:
      <a href="https://github.com/kerfors/soa-tables">soa-tables</a> pipeline, organised as collections of studies.
      Full protocol PDFs are not stored here: each protocol links to its source, and only its SoA pages are
      published (an excerpt PDF and the rendered page images). Each protocol also has its transcription facts as RDF
-     (TriG); see <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.</p>
+     (TriG); see <a href="https://github.com/kerfors/soa-tables/blob/main/documents/rdf-interface.md">rdf-interface.md</a>.
+     All protocols' RDF can be queried with SPARQL in the browser: <a href="sparql.html">sparql.html</a>.</p>
 
   <h2>Collections</h2>
 {cards_html}
@@ -105,6 +106,8 @@ def generate_collections_index_html() -> str:
         <code>collections/&lt;collection&gt;/protocols/&lt;protocol&gt;/soa-tables/rdf/&lt;protocol&gt;_facts.trig</code>.
         To load all protocols into one dataset, see the
         <a href="https://github.com/kerfors/soa-tables-collections#rdf">README</a>.</li>
+    <li><strong><a href="sparql.html">SPARQL in the browser</a>:</strong> loads every protocol's TriG into an
+        in-browser store, with example queries; the queries run in your browser.</li>
     <li><strong><a href="register.csv">register.csv</a>:</strong> one row per protocol &mdash; study IRI, the file of
         record's sha256 and IRI, its source address, and the reason when a protocol is excluded.</li>
     <li><strong>Vocabulary:</strong>

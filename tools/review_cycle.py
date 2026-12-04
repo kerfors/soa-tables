@@ -61,7 +61,7 @@ MASK = "<ts>"
 # Files the pipeline writes. Dirty before `rebuild` means an earlier run was neither committed
 # nor restored, and rebuild refuses to start.
 GENERATED_SUFFIXES = ("_resolved.json", "_viewer.html", "_consolidated.json", "_consolidated.html",
-                      "_review.html", ".verified.json", "index.html", "_facts.trig")
+                      "_review.html", ".verified.json", "index.html", "sparql.html", "_facts.trig")
 
 DETAIL_CAP = 25
 FALLBACK_IDENTITY = ["-c", "user.name=Kerstin Forsberg", "-c", "user.email=kerfors@users.noreply.github.com"]
@@ -374,6 +374,7 @@ def cmd_rebuild(args):
     from soa_tables.index_generator import IndexGeneratorStep
     from soa_tables.resolve import ResolveStep
     from soa_tables.review_page import ReviewPageStep
+    from soa_tables.sparql_page import SparqlPageStep
     from soa_tables.visualize import VisualizeStep
 
     collection = args.collection
@@ -409,7 +410,8 @@ def cmd_rebuild(args):
                              f"files, nothing restored:\n{msgs}")
         print(f"rebuilt {protocol_id}")
     for result in (IndexGeneratorStep(Errors(), Analytics()).execute({"source": {"collection": collection}}),
-                   CollectionsIndexStep(Errors(), Analytics()).execute({})):
+                   CollectionsIndexStep(Errors(), Analytics()).execute({}),
+                   SparqlPageStep(Errors(), Analytics()).execute({})):
         if result.get("status") != "success":
             raise CycleError(f"index generation failed: {result.get('error', 'unknown')}")
 
