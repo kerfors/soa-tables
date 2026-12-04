@@ -35,7 +35,7 @@
 
   <h2>Query</h2>
   <label>Example <select id="qsel"></select></label>
-  <label>Study <select id="study"></select></label>
+  <label>Study <select id="study"></select></label> <span class="note" id="studynote"></span>
   <button id="run" disabled>Run</button> <span class="note">(Ctrl/Cmd+Enter)</span>
   <p class="note" id="qtitle"></p>
   <textarea id="q" spellcheck="false"></textarea>
@@ -85,6 +85,7 @@ function showQuery() {
   $("qtitle").textContent = q.title;
   $("q").value = STUDY_LINE.test(q.text) ? q.text.replace(STUDY_LINE, `VALUES ?key { "${$("study").value}" }`) : q.text;
   $("study").disabled = !STUDY_LINE.test(q.text);
+  $("studynote").textContent = $("study").disabled ? "This example runs over all studies." : "";
 }
 
 function render(rows, ms) {
