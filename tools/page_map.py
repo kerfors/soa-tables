@@ -32,7 +32,11 @@ PAGEMAP.md — stamped images are human-facing.
 Physical pages (--physical)
 ---------------------------
 The document page is the numbering the transcript uses (from the declared SoA range in
-studies_protocols.xlsx). It is not always the page's position in the file of record
+studies_protocols.xlsx). soa_pages are physical positions in the file of record (decided
+2026-12-04, B35), so for a new collection the document page is the physical page. usdm_data is
+the exception: its soa_pages are printed page numbers, and its optional soa_pages_physical
+column gives the physical ranges (physical_spans). In usdm_data the document page is not always
+the page's position in the file of record
 (`<STUDY>.pdf`, sha256 in register.csv): measured 2026-11-21, it runs one or two lower in 14 of
 the 22 usdm_data protocols. --physical adds `physical_page` to every pages.json entry: the one
 page of the file of record within doc_page ± PHYSICAL_WINDOW whose text equals the excerpt
@@ -110,6 +114,40 @@ def parse_soa_pages(value):
             raise ValueError(f"soa_pages {value!r}: range {part!r} is reversed or not after the one before")
         spans.append((a, b))
     return spans
+
+
+def physical_spans(soa_pages, soa_pages_physical=None):
+    """The physical spans to cut from the file of record (B35).
+
+    soa_pages are physical positions unless soa_pages_physical is given (usdm_data, whose soa_pages
+    are printed page numbers). Where given, it must have as many ranges as soa_pages, each of the
+    same length. Anything else stops.
+    """
+    spans = parse_soa_pages(soa_pages)
+    if soa_pages_physical is None or str(soa_pages_physical).strip() == "":
+        return spans
+    phys = parse_soa_pages(soa_pages_physical)
+    if [b - a for a, b in spans] != [b - a for a, b in phys]:
+        raise ValueError(f"soa_pages_physical {soa_pages_physical!r} does not match soa_pages {soa_pages!r}: "
+                         "it needs as many ranges, each of the same length")
+    return phys
+
+
+def read_physical_manifest(collection):
+    """(nct_id -> [(first_physical_page, last_physical_page), ...]) from the collection's
+    studies_protocols.xlsx: physical_spans of each row with soa_pages (B35)."""
+    import openpyxl
+    root = Path(config.COLLECTIONS[collection])
+    book = openpyxl.load_workbook(root.parent / "studies_protocols.xlsx")
+    sheet = book["protocols"]
+    header = [c.value for c in sheet[1]]
+    out = {}
+    for row in sheet.iter_rows(min_row=2, values_only=True):
+        r = dict(zip(header, row))
+        if not r.get("nct_id") or not r.get("soa_pages"):
+            continue
+        out[r["nct_id"]] = physical_spans(r["soa_pages"], r.get("soa_pages_physical"))
+    return out
 
 
 def read_manifest(collection):
