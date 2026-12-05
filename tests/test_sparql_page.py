@@ -5,7 +5,8 @@ The page runs the queries in the browser with Oxigraph; here the same files run 
 - every query parses;
 - the generated page embeds every query and the vocabulary unchanged, pins the Oxigraph version and leaves no
   placeholder;
-- against the collections checkout (skipped when no TriG is built): every query returns rows over all TriG files.
+- against the collections checkout (skipped when no TriG is built): every query returns rows over all TriG files,
+  the doc-transcript structure graphs included (as the page loads them).
 Counts are not fixed here: they change with the data. The browser check is the same counts on the page as rdflib's.
 """
 
@@ -21,6 +22,7 @@ rdflib = pytest.importorskip("rdflib")
 QUERIES = S.load_queries()
 QUERY_IDS = [q["name"] for q in QUERIES]
 TRIGS = sorted(config.COLLECTIONS_ROOT.glob("*/protocols/*/soa-tables/rdf/*_facts.trig"))
+STRUCTURE_TRIGS = sorted(config.COLLECTIONS_ROOT.glob("*/protocols/*/doc-transcript/rdf/*_structure.trig"))
 
 
 @pytest.mark.parametrize("query", QUERIES, ids=QUERY_IDS)
@@ -44,7 +46,7 @@ def dataset():
     if not TRIGS:
         pytest.skip("no TriG built in the collections checkout")
     ds = rdflib.Dataset()
-    for path in TRIGS:
+    for path in TRIGS + STRUCTURE_TRIGS:
         ds.parse(path, format="trig")
     ds.graph(rdflib.URIRef(S.VOCABULARY_GRAPH)).parse(S.VOCABULARY, format="turtle")  # as the page loads it
     return ds

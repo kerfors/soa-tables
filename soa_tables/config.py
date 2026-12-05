@@ -23,6 +23,13 @@ COLLECTIONS_ROOT = Path(os.environ.get(
     REPO_ROOT.parent / "soa-tables-collections" / "collections",
 ))
 
+# doc-transcript (sibling repo) holds the example queries over its structure graphs, shown on the SPARQL page.
+# Default: sibling checkout. Override with SOA_TABLES_DOC_TRANSCRIPT env var.
+DOC_TRANSCRIPT_ROOT = Path(os.environ.get(
+    "SOA_TABLES_DOC_TRANSCRIPT",
+    REPO_ROOT.parent / "doc-transcript",
+))
+
 # Regression fixtures ship with this repo — tests run on a fresh clone
 # with no collections checkout present.
 FIXTURES_ROOT = REPO_ROOT / "tests" / "fixtures"

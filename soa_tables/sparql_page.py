@@ -5,8 +5,9 @@ Writes sparql.html at the collections repository root: a static page that
 reads register.csv, fetches every protocol's TriG and loads it into an
 in-browser Oxigraph store (WebAssembly, pinned from jsdelivr), with the
 example queries in an editor. The example queries are the .rq files in
-schemas/rdf/queries/, embedded in the page; tests/test_sparql_page.py runs
-the same files with rdflib. The vocabulary (the shapes file: terms, shapes and
+schemas/rdf/queries/, then those in doc-transcript's queries/ (sibling
+checkout, config.DOC_TRANSCRIPT_ROOT; named doc-transcript/{stem}), embedded
+in the page; tests/test_sparql_page.py runs the same files with rdflib. The vocabulary (the shapes file: terms, shapes and
 the concept schemes of B54) is embedded too and loaded as graph
 <urn:vocabulary>, so queries can show a concept's skos:notation. The page holds
 no data and no timestamp: it changes only when the queries, the vocabulary, the
@@ -20,23 +21,29 @@ from . import config
 
 OXIGRAPH_VERSION = "0.5.13"
 QUERIES_DIR = config.REPO_ROOT / "schemas" / "rdf" / "queries"
+DOC_TRANSCRIPT_QUERIES_DIR = config.DOC_TRANSCRIPT_ROOT / "queries"
 TEMPLATE = config.PKG_DIR / "sparql_page.template.html"
 VOCABULARY = config.REPO_ROOT / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 VOCABULARY_GRAPH = "urn:vocabulary"
 
 
-def load_queries() -> list:
-    """The example queries, in file-name order: name, title (first comment line), text."""
+def read_queries(folder, prefix="") -> list:
+    """The .rq files of one folder, in file-name order: name, title (first comment line), text."""
     queries = []
-    for path in sorted(QUERIES_DIR.glob("*.rq")):
+    for path in sorted(folder.glob("*.rq")):
         text = path.read_text(encoding="utf-8")
         first = text.splitlines()[0]
         if not first.startswith("# "):
             raise ValueError(f"{path.name}: the first line must be a '# ' comment saying what the query answers")
-        queries.append({"name": path.stem, "title": first[2:].strip(), "text": text})
+        queries.append({"name": prefix + path.stem, "title": first[2:].strip(), "text": text})
     if not queries:
-        raise ValueError(f"no .rq files in {QUERIES_DIR}")
+        raise ValueError(f"no .rq files in {folder}")
     return queries
+
+
+def load_queries() -> list:
+    """The example queries: soa-tables' own, then doc-transcript's (the sibling checkout must be present)."""
+    return read_queries(QUERIES_DIR) + read_queries(DOC_TRANSCRIPT_QUERIES_DIR, "doc-transcript/")
 
 
 def generate_sparql_page_html() -> str:
