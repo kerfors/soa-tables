@@ -58,6 +58,8 @@ const PREFIXES = [
   ["void:", "http://rdfs.org/ns/void#"],
   ["spdx:", "http://spdx.org/rdf/terms#"],
   ["xsd:", "http://www.w3.org/2001/XMLSchema#"],
+  ["ct:", "https://kerfors.github.io/doc-transcript/id/terms/"],
+  ["oa:", "http://www.w3.org/ns/oa#"],
   ["id:", BASE],
 ];
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
@@ -243,6 +245,8 @@ if (!row) {
 }
 const protoDir = `${COLL}collections/${row.collection}/protocols/${row.protocol_key}/`;
 const trigUrl = `${protoDir}soa-tables/rdf/${row.protocol_key}_facts.trig`;
+// doc-transcript structure graph {M}/csp-text-v1, published beside the facts where it exists
+const dtUrl = `${protoDir}doc-transcript/rdf/${row.protocol_key}_structure.trig`;
 const ctx = `<h2>Context</h2><ul class="ctx">
   <li>Study <a href="${esc(href(row.study_iri))}">${esc(row.protocol_key)}</a>, collection
     <a href="${COLL}collections/${esc(row.collection)}/index.html">${esc(row.collection)}</a></li>
@@ -250,6 +254,8 @@ const ctx = `<h2>Context</h2><ul class="ctx">
     (${esc(row.source_file)}, <a href="${esc(row.source_url)}">source</a>)</li>
   ${row.excluded_reason ? "" : `<li>Transcription facts: <a href="${trigUrl}">${esc(row.protocol_key)}_facts.trig</a>;
     query all protocols: <a href="${COLL}sparql.html">SPARQL in the browser</a></li>`}
+  ${row.excluded_reason ? "" : `<li>Document transcript (structure, where published):
+    <a href="${dtUrl}">${esc(row.protocol_key)}_structure.trig</a></li>`}
 </ul>`;
 if (row.excluded_reason) {
   done(short(iri), `Protocol ${esc(row.protocol_key)}, collection ${esc(row.collection)}`,
@@ -259,6 +265,10 @@ if (row.excluded_reason) {
 
 const t0 = performance.now();
 store.load(await get(trigUrl), { format: "application/trig" });
+const dtRes = await fetch(dtUrl);
+if (dtRes.ok) store.load(await dtRes.text(), { format: "application/trig" });
+else if (dtRes.status !== 404) throw new Error(`${dtUrl}: HTTP ${dtRes.status}`);
+const from = `${row.protocol_key}_facts.trig` + (dtRes.ok ? ` and ${row.protocol_key}_structure.trig` : "");
 // B56: term links from this graph open the vocabulary it was built against
 const built = store.query(`SELECT ?c WHERE { GRAPH ?g { ?t <${BASE}terms/codeCommit> ?c } }`);
 termCommit = built.length === 1 ? built[0].get("c").value : null;
@@ -301,7 +311,7 @@ done(label || short(iri),
   propertyTable(incoming.slice(0, INCOMING_CAP).map((b) => [termCell(b.get("p").value), objectCell(b.get("s"))]), ["property", "subject"]) +
   (incoming.length > INCOMING_CAP ? `<p class="note">First ${INCOMING_CAP} shown.</p>` : "") +
   ctx,
-  `Rendered from ${row.protocol_key}_facts.trig in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
+  `Rendered from ${from} in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
 </script>
 </body>
 </html>
