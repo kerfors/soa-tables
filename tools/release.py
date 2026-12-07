@@ -14,7 +14,7 @@ IRIs: the series {B}dataset, a release {B}dataset/{VERSION}, its distributions {
 /vocabulary (rendered by docs/404.html from the committed description). The git tag is VERSION.
 
 Refuses unless VERSION is new and later than every release, both repositories are clean, every graph carries the same
-code commit, every aspect graph carries the same producer commit, and the committed TriG checks of tests/test_rdf.py pass (parse, conform, round trip, equal a fresh build,
+code commit, and the committed TriG checks of tests/test_rdf.py pass (parse, conform, round trip, equal a fresh build,
 pins hold, one TriG per transcription). Same graphs and version: byte-identical outputs.
 
 Usage: python tools/release.py VERSION OUT
@@ -180,15 +180,17 @@ def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, 
     for ns in VOCABULARIES:
         g.add((d, VOID.vocabulary, URIRef(ns)))
     if aspects:
-        # aspects = (gzipped N-Quads, quads per graph IRI, producer commit): a second distribution, not transcript
-        a_nq, a_counts, producer = aspects
+        # aspects = (gzipped N-Quads, quads per graph IRI, producer commits): a second distribution, not transcript;
+        # a graph is rebuilt only when its content changes, so the graphs can come from several producer commits
+        a_nq, a_counts, producers = aspects
         a_node = URIRef(f"{d}/aspects")
         g.add((d, DCAT.distribution, a_node))
         _distribution(g, a_node, "Aspect graphs from doc-transcript (readings of the protocol text linked to the "
                       "transcription facts, reviewed by a person; not transcript), N-Quads, gzipped",
                       download_url(version, aspects_name(version)), "application/n-quads", a_nq,
                       compress="application/gzip")
-        g.add((a_node, R.PROV.wasDerivedFrom, URIRef(f"https://github.com/kerfors/doc-transcript/tree/{producer}")))
+        for producer in producers:
+            g.add((a_node, R.PROV.wasDerivedFrom, URIRef(f"https://github.com/kerfors/doc-transcript/tree/{producer}")))
         g.add((a_node, VOID.triples, Literal(sum(a_counts.values()))))
         g.add((a_node, VOID.vocabulary, URIRef(str(CT))))
         for graph_iri, n in sorted(a_counts.items()):
@@ -238,10 +240,7 @@ def build(version: str, top: Path, releases: Path, out: Path, code_repo: Path) -
     aspects = None
     if a_trigs:
         a_nq, a_counts, producers = dump_aspects(a_trigs)
-        if len(producers) != 1:
-            raise ValueError(f"aspect graphs built by {len(producers)} producer commits {sorted(producers)}: "
-                             "rebuild them first")
-        aspects = (a_nq, a_counts, producers.pop())
+        aspects = (a_nq, a_counts, sorted(producers))
     vocab = _git(code_repo, "show", f"{code_commit}:{SHAPES_PATH}").encode("utf-8")
     earlier = sorted((p.name for p in releases.iterdir() if (p / "dataset.ttl").is_file()), key=version_key) \
         if releases.is_dir() else []
