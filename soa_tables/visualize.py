@@ -1108,6 +1108,24 @@ DETAILS_JS = """
 """
 
 
+def gen_traits_component(traits: list) -> str:
+    """Known hard spots of the protocol's document, from document_traits.csv at the collections repo root."""
+    rows = ''.join(f'<tr><td>{esc(t["trait"])}</td><td>{esc(t["pages"])}</td><td>{esc(t["note"])}</td>'
+                   f'<td class="ad-small">{esc(t["source"])}</td></tr>' for t in traits)
+    return f'''
+    <div class="comp start-open" id="document-traits">
+        <div class="comp-header" onclick="toggleSection(this)">
+            <div><span class="toggle-icon">▼</span><span class="comp-title">Known hard spots in the protocol document</span>
+            <span class="comp-desc">— {len(traits)}</span></div>
+        </div>
+        <div class="comp-body">
+            <div class="comp-note">Where reading this protocol is hard (scanned pages, redactions, transcript faults): expect
+            fewer highlights and more review there. From <a href="../../../../../../document_traits.csv">document_traits.csv</a>.</div>
+            <table class="comp-table"><thead><tr><th>Trait</th><th>Pages</th><th>Note</th><th>Source</th></tr></thead><tbody>{rows}</tbody></table>
+        </div>
+    </div>'''
+
+
 def gen_details_component(details: dict, protocol_id: str) -> str:
     """Activity details from doc-transcript: the side panel the row markers open, and a section listing the details
     not tied to an SoA Activity and any orphaned rows. Reads the published view JSON; page images from aspects/pages/."""
@@ -1488,7 +1506,8 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
 # =============================================================================
 
 def generate_consolidated_html(data: dict, nav=None, row_names: Optional[dict] = None,
-                               corrections_doc: Optional[dict] = None, details: Optional[dict] = None) -> str:
+                               corrections_doc: Optional[dict] = None, details: Optional[dict] = None,
+                               traits: Optional[list] = None) -> str:
     """Generate complete consolidated HTML.
 
     row_names ((table_number, activity_id) -> activity_name, from the resolved
@@ -1756,6 +1775,7 @@ def generate_consolidated_html(data: dict, nav=None, row_names: Optional[dict] =
     </div>
     
     {grids}
+    {gen_traits_component(traits) if traits else ''}
     {gen_details_component(details, protocol_id) if details else ''}
     {gen_matches_component(build_matches_model(data, row_names, corrections_doc))}
     {gen_metadata_component(data)}
@@ -1879,7 +1899,8 @@ class VisualizeStep(PipelineStepBase):
 
             details = activity_details.load(protocol_id, collection, consolidated_data,
                                             [json.loads(rf.read_text(encoding="utf-8")) for rf in resolved_files])
-            html = generate_consolidated_html(consolidated_data, nav, row_names, corrections_doc, details)
+            html = generate_consolidated_html(consolidated_data, nav, row_names, corrections_doc, details,
+                                              activity_details.traits(protocol_id))
             
             output_file = consolidated_dir / f"{protocol_id}_consolidated.html"
             output_file.write_text(html)

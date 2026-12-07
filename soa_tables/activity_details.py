@@ -32,6 +32,16 @@ def read_view(path: Path) -> dict:
     return view
 
 
+def traits(protocol_id: str) -> list:
+    """Known hard spots of the protocol's document (scanned pages, redactions, transcript faults): the rows of
+    document_traits.csv at the root of the collections repo, published with the Activity details. None when the
+    file is not there (fixtures)."""
+    path = config.COLLECTIONS_ROOT.parent / "document_traits.csv"
+    if not path.exists():
+        return []
+    return [r for r in csv.DictReader(path.open(encoding="utf-8")) if r["protocol_key"] == protocol_id]
+
+
 def register_file_iri(protocol_id: str) -> str:
     register = config.COLLECTIONS_ROOT.parent / "register.csv"
     rows = [r for r in csv.DictReader(register.open(encoding="utf-8")) if r["protocol_key"] == protocol_id]
