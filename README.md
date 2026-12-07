@@ -8,6 +8,8 @@ This repository is the **product**: the Python package, JSON schemas, prompts, n
 
 **Scope: transcript, not interpretation.** soa-tables stops at the consolidated SoA: what the tables print, reviewed against the pages. What the SoA *means* — a USDM document, CDISC terms for its activities — is left to consumers of the consolidated output. soa-tables was split out of [soa2usdm](https://github.com/kerfors/soa2usdm) (at commit `dc343b5`, 2026-11-09), which now holds the USDM Instantiation side. The collections were regenerated into soa-tables-collections; [soa2usdm-collections](https://github.com/kerfors/soa2usdm-collections) is frozen at `cdecda08`.
 
+**The pages also show what doc-transcript reads from the protocol text.** Where [doc-transcript](https://github.com/kerfors/doc-transcript) has published Activity details for a protocol (`aspects/` in soa-tables-collections: details such as lab panels, tests and procedures, linked to the consolidated Activities by IRI and reviewed by a person), the collection index and the consolidated SoA show them, and the SPARQL page loads their graphs. soa-tables reads these files; it does not produce them, and its own graphs stay transcript only.
+
 The approach originated in the PHUSE EU Connect 2025 paper [*From Schedules of Activities (SoA) to USDM: Automating Protocol Extraction Using Large Language Models*](https://phuse.s3.eu-central-1.amazonaws.com/Archive/2025/Connect/EU/Hamburg/PAP_ML08.pdf) (Forsberg & Ulander). The workflow has evolved substantially since — see [A Two-Year Journey](#a-two-year-journey) below.
 
 ## Architecture
@@ -92,6 +94,7 @@ soa-tables/
 │   ├── consolidation_corrections.py # Consolidation sidecar: keep / split / merge / refines
 │   ├── visualize.py                 # Consolidated HTML, with the 'Matches across tables' review section
 │   ├── index_generator.py           # Collection index page; renders reports, refreshes nav
+│   ├── activity_details.py          # doc-transcript Activity details (aspects/) joined to the unified activities
 │   ├── collections_index.py         # Root index across collections
 │   ├── nav.py                       # Shared navigation for all generated pages
 │   ├── page_grid.py                 # Rule-line cell geometry (vector + raster)

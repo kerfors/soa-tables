@@ -1,7 +1,7 @@
 """Activity details from doc-transcript, joined to the consolidated SoA for the pages.
 
 doc-transcript publishes per protocol, beside its graph aspects/rdf/{pid}_activity_details.trig:
-  aspects/{pid}_activity_review.json   the view of that graph (schema activity-details-view 1.0)
+  aspects/{pid}_activity_review.json   the view of that graph (schema activity-details-view 1.1: 1.0 + highlight boxes)
   aspects/{pid}_activity_review.html   its review page
   aspects/pages/{pid}_p{n}.png         the pages its quotes cite
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from . import config
 from . import identity as I
 
-SCHEMA = ("activity-details-view", "1.0")
+SCHEMA = ("activity-details-view", "1.1")
 OPEN = ("to review", "partly decided")
 
 
