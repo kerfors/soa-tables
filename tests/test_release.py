@@ -94,6 +94,21 @@ def test_description_matches_the_files(built):
     assert g.value(d, RL.DCAT.inSeries) == RL.SERIES and g.value(d, RL.DCAT.prev) is None
 
 
+def test_aspects_file_holds_every_aspect_graph(built):
+    root, info, _ = built[0]
+    trigs = RL.aspect_trigs(TOP)
+    if not trigs:
+        pytest.skip("no aspect graphs in the collections checkout")
+    data = (root / "out1" / RL.aspects_name(V1)).read_bytes()
+    lines = gzip.decompress(data).decode("utf-8").splitlines()
+    g, dist = description(root, V1), rdflib.URIRef(f"{RL.release_iri(V1)}/aspects")
+    assert (RL.release_iri(V1), RL.DCAT.distribution, dist) in g
+    assert lines == sorted(lines) and len(lines) == int(g.value(dist, RL.VOID.triples))
+    expected = {f"<{p}>" for p in g.objects(dist, RL.R.DCT.hasPart)}
+    assert {line.rsplit(" ", 2)[-2] for line in lines} == expected and len(expected) == len(trigs) == info["aspect_graphs"]
+    assert str(g.value(g.value(dist, RL.SPDX.checksum), RL.SPDX.checksumValue)) == hashlib.sha256(data).hexdigest()
+
+
 def test_vocabulary_is_the_shapes_at_the_code_commit(built):
     root, info, _ = built[0]
     shapes = RL._git(Path(config.REPO_ROOT), "show", f"{info['code_commit']}:{RL.SHAPES_PATH}").encode("utf-8")
