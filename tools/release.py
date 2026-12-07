@@ -6,13 +6,15 @@ For VERSION (the release date YYYY-MM-DD, or YYYY-MM-DD.N for a later release th
   soa-tables-collections/releases/index.ttl              the series and every release in it (committed)
   OUT/soa-tables-{VERSION}.nq.gz                         every transcription graph, N-Quads, lines sorted, gzip mtime 0
   OUT/soa-tables-vocabulary.ttl                          the shapes file at the graphs' code commit
+  OUT/soa-tables-{VERSION}-aspects.nq.gz                 every published aspect graph (doc-transcript, aspects/rdf/), same
+                                                         form; only when the collections hold aspect graphs
 and prints the gh command that creates the GitHub release with those assets; Kerstin runs it after the push.
 
 IRIs: the series {B}dataset, a release {B}dataset/{VERSION}, its distributions {B}dataset/{VERSION}/nquads and
 /vocabulary (rendered by docs/404.html from the committed description). The git tag is VERSION.
 
 Refuses unless VERSION is new and later than every release, both repositories are clean, every graph carries the same
-code commit, and the committed TriG checks of tests/test_rdf.py pass (parse, conform, round trip, equal a fresh build,
+code commit, every aspect graph carries the same producer commit, and the committed TriG checks of tests/test_rdf.py pass (parse, conform, round trip, equal a fresh build,
 pins hold, one TriG per transcription). Same graphs and version: byte-identical outputs.
 
 Usage: python tools/release.py VERSION OUT
@@ -36,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from soa_tables import config  # noqa: E402
 from soa_tables import identity as I  # noqa: E402
 from soa_tables import rdf as R  # noqa: E402
+from soa_tables.sparql_page import ASPECTS  # noqa: E402
 
 VERSION_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(\.([2-9]|[1-9]\d+))?$")
 GITHUB = "kerfors/soa-tables-collections"
@@ -47,6 +50,7 @@ MEDIA = "https://www.iana.org/assignments/media-types/"
 SERIES = URIRef(I.BASE + "dataset")
 VOCABULARIES = [str(R.ST), str(R.PROV), str(R.DCT), str(R.FABIO), str(R.DOCO), "http://www.w3.org/2004/02/skos/core#"]
 VOCAB_NAME = "soa-tables-vocabulary.ttl"
+CT = Namespace("https://kerfors.github.io/doc-transcript/id/terms/")
 
 DCAT = Namespace("http://www.w3.org/ns/dcat#")
 VOID = Namespace("http://rdfs.org/ns/void#")
@@ -80,6 +84,35 @@ def transcription_trigs(top: Path) -> list:
         rows = [r for r in csv.DictReader(f) if not r["excluded_reason"]]
     return [top / "collections" / r["collection"] / "protocols" / r["protocol_key"] / "soa-tables" / "rdf"
             / f"{r['protocol_key']}_facts.trig" for r in rows]
+
+
+def aspect_trigs(top: Path) -> list:
+    """The published aspect graphs (aspects/rdf/{protocol}_{aspect}.trig, doc-transcript), in register order."""
+    with open(top / "register.csv", newline="", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if not r["excluded_reason"]]
+    paths = [top / "collections" / r["collection"] / "protocols" / r["protocol_key"] / "aspects" / "rdf"
+             / f"{r['protocol_key']}_{a}.trig" for r in rows for a in ASPECTS]
+    return [p for p in paths if p.is_file()]
+
+
+def dump_aspects(trigs: list) -> tuple:
+    """(gzipped N-Quads, quads per graph IRI, set of producer commits) of the aspect graphs; same form as dump()."""
+    ds = rdflib.Dataset()
+    for path in trigs:
+        ds.parse(path, format="trig")
+    lines = sorted(line for line in ds.serialize(format="nquads").splitlines() if line.strip())
+    counts = {str(g.identifier): len(g) for g in ds.graphs() if len(g)}
+    producers = {str(o) for g in ds.graphs() for o in g.objects(None, CT.producerCommit)}
+    if sum(counts.values()) != len(lines):
+        raise ValueError(f"aspects N-Quads has {len(lines)} lines, the graphs {sum(counts.values())} quads")
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, filename="") as gz:
+        gz.write(("\n".join(lines) + "\n").encode("utf-8"))
+    return buf.getvalue(), counts, producers
+
+
+def aspects_name(version: str) -> str:
+    return f"soa-tables-{version}-aspects.nq.gz"
 
 
 def dump(trigs: list) -> tuple:
@@ -122,7 +155,8 @@ def _bind(g):
     return g
 
 
-def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, vocab: bytes) -> rdflib.Graph:
+def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, vocab: bytes,
+             aspects=None) -> rdflib.Graph:
     """The DCAT + VoID description of one release."""
     g = _bind(rdflib.Graph())
     d = release_iri(version)
@@ -145,6 +179,21 @@ def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, 
     g.add((d, VOID.triples, Literal(sum(counts.values()))))
     for ns in VOCABULARIES:
         g.add((d, VOID.vocabulary, URIRef(ns)))
+    if aspects:
+        # aspects = (gzipped N-Quads, quads per graph IRI, producer commit): a second distribution, not transcript
+        a_nq, a_counts, producer = aspects
+        a_node = URIRef(f"{d}/aspects")
+        g.add((d, DCAT.distribution, a_node))
+        _distribution(g, a_node, "Aspect graphs from doc-transcript (readings of the protocol text linked to the "
+                      "transcription facts, reviewed by a person; not transcript), N-Quads, gzipped",
+                      download_url(version, aspects_name(version)), "application/n-quads", a_nq,
+                      compress="application/gzip")
+        g.add((a_node, R.PROV.wasDerivedFrom, URIRef(f"https://github.com/kerfors/doc-transcript/tree/{producer}")))
+        g.add((a_node, VOID.triples, Literal(sum(a_counts.values()))))
+        g.add((a_node, VOID.vocabulary, URIRef(str(CT))))
+        for graph_iri, n in sorted(a_counts.items()):
+            g.add((a_node, R.DCT.hasPart, URIRef(graph_iri)))
+            g.add((URIRef(graph_iri), VOID.triples, Literal(n)))
     for graph_iri, n in sorted(counts.items()):
         g.add((d, R.DCT.hasPart, URIRef(graph_iri)))
         g.add((URIRef(graph_iri), VOID.triples, Literal(n)))
@@ -185,6 +234,14 @@ def build(version: str, top: Path, releases: Path, out: Path, code_repo: Path) -
     if len(codes) != 1:
         raise ValueError(f"graphs built against {len(codes)} code commits {sorted(codes)}: rebuild every TriG first")
     code_commit = codes.pop()
+    a_trigs = aspect_trigs(top)
+    aspects = None
+    if a_trigs:
+        a_nq, a_counts, producers = dump_aspects(a_trigs)
+        if len(producers) != 1:
+            raise ValueError(f"aspect graphs built by {len(producers)} producer commits {sorted(producers)}: "
+                             "rebuild them first")
+        aspects = (a_nq, a_counts, producers.pop())
     vocab = _git(code_repo, "show", f"{code_commit}:{SHAPES_PATH}").encode("utf-8")
     earlier = sorted((p.name for p in releases.iterdir() if (p / "dataset.ttl").is_file()), key=version_key) \
         if releases.is_dir() else []
@@ -194,11 +251,14 @@ def build(version: str, top: Path, releases: Path, out: Path, code_repo: Path) -
     out.mkdir(parents=True, exist_ok=True)
     (out / nq_name(version)).write_bytes(nq)
     (out / VOCAB_NAME).write_bytes(vocab)
-    desc = describe(version, prev, collections_commit, code_commit, counts, nq, vocab)
+    if aspects:
+        (out / aspects_name(version)).write_bytes(aspects[0])
+    desc = describe(version, prev, collections_commit, code_commit, counts, nq, vocab, aspects)
     (releases / version / "dataset.ttl").write_text(desc.serialize(format="turtle"), encoding="utf-8")
     (releases / "index.ttl").write_text(index(releases).serialize(format="turtle"), encoding="utf-8")
     return {"quads": sum(counts.values()), "graphs": len(counts), "code_commit": code_commit,
-            "collections_commit": collections_commit, "prev": prev, "nq_bytes": len(nq)}
+            "collections_commit": collections_commit, "prev": prev, "nq_bytes": len(nq),
+            "aspect_graphs": len(aspects[1]) if aspects else 0}
 
 
 def check(version: str, top: Path, releases: Path):
@@ -223,7 +283,7 @@ def check(version: str, top: Path, releases: Path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("version")
-    ap.add_argument("out", type=Path, help="folder for the two release assets (not in either repository)")
+    ap.add_argument("out", type=Path, help="folder for the release assets (not in either repository)")
     args = ap.parse_args(argv)
     top = config.COLLECTIONS_ROOT.parent
     releases = top / "releases"
@@ -231,13 +291,15 @@ def main(argv=None):
     info = build(args.version, top, releases, args.out, Path(config.REPO_ROOT))
     v = args.version
     print(f"Release {v}: {info['graphs']} graphs, {info['quads']:,} quads, {info['nq_bytes']:,} bytes gzipped; "
-          f"code {info['code_commit'][:7]}, collections {info['collections_commit'][:7]}, previous {info['prev']}.")
+          f"code {info['code_commit'][:7]}, collections {info['collections_commit'][:7]}, previous {info['prev']}; "
+          f"{info['aspect_graphs']} aspect graphs.")
+    aspects_asset = f" {args.out / aspects_name(v)}" if info["aspect_graphs"] else ""
     print(f"Written: {releases / v / 'dataset.ttl'}, {releases / 'index.ttl'}, {args.out / nq_name(v)}, "
           f"{args.out / VOCAB_NAME}")
     print("\nAfter the releases/ commit is pushed, create the release:")
     print(f'gh release create {v} --repo {GITHUB} --target main --title "{TITLE} {v}" \\\n'
           f'  --notes "Description: https://kerfors.github.io/soa-tables/id/dataset/{v}" \\\n'
-          f"  {args.out / nq_name(v)} {args.out / VOCAB_NAME} {releases / v / 'dataset.ttl'}")
+          f"  {args.out / nq_name(v)}{aspects_asset} {args.out / VOCAB_NAME} {releases / v / 'dataset.ttl'}")
 
 
 if __name__ == "__main__":
