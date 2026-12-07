@@ -1074,7 +1074,7 @@ DETAILS_JS = """
             det = r.entry_ids.map(e => adEntry(e, null, r)).join('');
         } else {
             document.getElementById('ad-title').innerHTML = `${adEsc(r.activity)} ${adBadge(r.status)}${kind === 'orphan' ? ' <span class="ad-badge rejected">orphaned</span>' : ''}`;
-            document.getElementById('ad-sub').innerHTML = `${adEsc(r.iri)} · <a href="${AD.aspects}/${AD.pid}_activity_review.html">review page</a>`;
+            document.getElementById('ad-sub').innerHTML = `${adEsc(r.iri)} · <a href="${AD.aspects}/${AD.pid}_activity_review.html#xact=${encodeURIComponent(r.xact_id)}">review page</a>`;
             det = r.links.map(l => adEntry(l.entry_id, l, r)).join('');
         }
         document.getElementById('ad-det').innerHTML = det;
@@ -1085,11 +1085,19 @@ DETAILS_JS = """
         document.getElementById('ad-body').scrollTop = 0;
         const q = document.querySelector('.ad-q'); if (q) adPage(q, false);
     }
+    const AD_NOHL = {  // why a quote has no highlight box, by its evidence status
+        found: 'the quote is in the transcript, but its words could not be placed on this page (often spread over table cells)',
+        foundInSoaTables: 'the quote was confirmed in the soa-tables extraction of this page, but could not be placed on its text layer',
+        foundOnPageImage: 'scanned page without a text layer; the quote was confirmed on the page image',
+        imagePage: 'scanned page without a text layer',
+        foundOnOtherPage: 'the quote was found on another page',
+        notFound: 'the quote was not found on this page',
+    };
     function adPage(el, scroll) {
         document.querySelectorAll('.ad-q').forEach(x => x.classList.toggle('sel', x === el));
-        const p = el.dataset.p, bs = AD.boxes[el.dataset.k];
+        const p = el.dataset.p, bs = AD.boxes[el.dataset.k], [eid, j] = el.dataset.k.split('/');
         document.getElementById('ad-pagehead').textContent = `page ${p} of the protocol` +
-            (bs.length ? '' : ' (no highlight: the quote is not on the text layer of this page)');
+            (bs.length ? '' : ` (no highlight: ${AD_NOHL[AD.entries[eid].quotes[+j].status]})`);
         document.getElementById('ad-img').innerHTML = `<div class="pagewrap"><img src="${AD.aspects}/pages/${AD.pid}_p${p}.png" alt="page ${p}">` +
             bs.map(b => `<div class="ad-hl" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"></div>`).join('') + '</div>';
         const img = document.querySelector('#ad-img img'), hl = document.querySelector('.ad-hl');

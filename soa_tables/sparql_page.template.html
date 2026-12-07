@@ -93,9 +93,12 @@ function parseCsv(text) {
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
 }
 
+let studyPicked = false;  // until the reader picks a study, each example runs on the study its author chose
 function showQuery() {
   const q = QUERIES[$("qsel").selectedIndex];
   $("qtitle").textContent = q.title;
+  const own = q.text.match(STUDY_LINE);
+  if (own && !studyPicked) $("study").value = own[0].replace(/.*"(.*)".*/, "$1");
   $("q").value = STUDY_LINE.test(q.text) ? q.text.replace(STUDY_LINE, `VALUES ?key { "${$("study").value}" }`) : q.text;
   $("study").disabled = !STUDY_LINE.test(q.text);
   $("studynote").textContent = $("study").disabled ? "This example runs over all studies." : "";
@@ -171,6 +174,7 @@ function run() {
 }
 $("qsel").onchange = showQuery;
 $("study").onchange = () => {
+  studyPicked = true;
   if (STUDY_LINE.test($("q").value)) $("q").value = $("q").value.replace(STUDY_LINE, `VALUES ?key { "${$("study").value}" }`);
 };
 $("run").disabled = false;
