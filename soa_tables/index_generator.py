@@ -275,7 +275,9 @@ def discover_protocol_outputs(protocol_id: str, collection: str) -> dict:
     # Activity details from doc-transcript (aspects/), when published for the protocol
     view = activity_details.view_path(protocol_id, collection)
     if view.exists():
-        result['activity_details'] = activity_details.summary(activity_details.read_view(view))
+        v = activity_details.read_view(view)
+        result['activity_details'] = activity_details.summary(v)
+        result['cdisc'] = activity_details.cdisc_summary(activity_details.cdisc_links(protocol_id, collection, v))
         result['activity_details_dir'] = f"{protocol_id}/aspects"
     result['traits'] = activity_details.traits(protocol_id)
 
@@ -713,6 +715,12 @@ def generate_index_html(collection: str) -> str:
                        f'<br><span class="stats" title="Activities with details; details linked to them; detail items">{ad["activities"]} Activities · {ad["links"]} details · {ad["items"]} items</span>')
             state = f'{ad["open"]} open' if ad['open'] else 'all decided'
             ad_html += f' <span class="decisions{" open" if ad["open"] else ""}" title="Lines of the Activity details review still to decide">{state}</span>'
+            if p['cdisc']['links']:
+                c = p['cdisc']
+                ad_html += (f'<br><a href="{d}/{nct}_lab_cdisc_links.json" class="link-json" title="Lab items linked to CDISC test terms (view JSON)">CDISC</a>'
+                            f' <span class="stats" title="Links from lab items to CDISC test terms; to review">{c["links"]} links</span>'
+                            f' <span class="decisions{" open" if c["open"] else ""}" title="CDISC links still to review">'
+                            f'{str(c["open"]) + " to review" if c["open"] else "all decided"}</span>')
 
         # Redacted rows column: shown only where the protocol has any, as
         # "n / total" of unified activities (e.g. NCT04677179: 6 / 60).

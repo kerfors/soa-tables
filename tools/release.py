@@ -186,7 +186,8 @@ def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, 
         a_node = URIRef(f"{d}/aspects")
         g.add((d, DCAT.distribution, a_node))
         _distribution(g, a_node, "Aspect graphs from doc-transcript (readings of the protocol text linked to the "
-                      "transcription facts, reviewed by a person; not transcript), N-Quads, gzipped",
+                      "transcription facts, and their links to CDISC terms, each with its review status; not "
+                      "transcript), N-Quads, gzipped",
                       download_url(version, aspects_name(version)), "application/n-quads", a_nq,
                       compress="application/gzip")
         for producer in producers:
