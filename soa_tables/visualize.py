@@ -1040,6 +1040,8 @@ DETAILS_CSS = """
         .ad-badge.accepted { color: #fff; background: #2e7d32; border-color: #2e7d32; }
         .ad-badge.rejected { color: #fff; background: #c62828; border-color: #c62828; }
         .ad-badge.to-review, .ad-badge.partly-decided { color: #c77700; border-color: #c77700; }
+        .ad-cdisc { font-size: 11px; color: #1b5e20; margin: 1px 0 3px; }
+        .ad-cdisc.toReview { color: var(--muted); }
         .ad-list { margin: 4px 0 10px 18px; }
         .ad-list li { margin: 3px 0; }
         .ad-list a { color: var(--blue2); cursor: pointer; }
@@ -1055,15 +1057,24 @@ DETAILS_JS = """
         let h = `<div class="ad-link ${st === 'rejected' ? 'rejected' : ''}"><b>${adEsc(e.kind)}: ${adEsc(e.label)}</b>${st ? adBadge(st) : ''}`;
         if (link) h += `<div class="ad-small">linked by ${adEsc(link.by)}${link.program_check ? ', checked: ' + adEsc(link.program_check) : ''}; scope ${adEsc(link.scope)}${link.basis_found ? '' : '; basis text not found'}</div>`;
         if (e.sections.length) h += `<div class="ad-small">section: ${adEsc(e.sections.join('; '))}</div>`;
+        h += adCdisc(eid);
         if (e.items.length) {
-            const its = link && link.scope === 'items' ? link.items.map(k => e.items[k - 1]) : e.items;
-            h += `<div class="ad-items"><b>Items: ${its.length}${its.length < e.items.length ? ' of ' + e.items.length : ''}</b><ul>${its.map(it => `<li>${adEsc(it.item)} <span class="ad-st ${it.status}">[${it.status}]</span></li>`).join('')}</ul></div>`;
+            const ks = link && link.scope === 'items' ? link.items : e.items.map((_, i) => i + 1);
+            h += `<div class="ad-items"><b>Items: ${ks.length}${ks.length < e.items.length ? ' of ' + e.items.length : ''}</b><ul>${ks.map(k => `<li>${adEsc(e.items[k - 1].item)} <span class="ad-st ${e.items[k - 1].status}">[${e.items[k - 1].status}]</span>${adCdisc(eid + '/' + k)}</li>`).join('')}</ul></div>`;
         }
         const at = Object.entries(e.attrs).filter(([k, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length));
         if (at.length) h += `<div class="ad-small">${at.map(([k, v]) => `${adEsc(k)}: ${adEsc(typeof v === 'object' ? JSON.stringify(v) : v)}`).join('<br>')}</div>`;
         if (e.ai_reason) h += `<div class="ad-small"><i>AI: ${adEsc(e.ai_reason)}</i></div>`;
         e.quotes.forEach((q, j) => h += `<div class="ad-q" data-k="${eid}/${j}" data-p="${q.page}">p.${q.page} <span class="ad-st ${q.status}">[${q.status}]</span> ${adEsc(q.quote)}</div>`);
         return h + '</div>';
+    }
+    function adCdisc(key) {  // CDISC links (doc-transcript) of a detail or a detail item
+        return (AD.cdisc[key] || []).map(c => {
+            const sp = c.spec ? ` · ${adEsc(c.spec.id)}${c.spec.specimen ? ': ' + adEsc(c.spec.specimen) : ''}${c.spec.method ? ', ' + adEsc(c.spec.method) : ''}${c.spec.unit ? ', ' + adEsc(c.spec.unit) : ''}` : '';
+            const ck = c.check && (c.check.test !== 'agree' || !['agree', 'not_applicable'].includes(c.check.spec))
+                ? ` <span class="ad-small" title="${adEsc(c.check.reason)}">AI check: ${adEsc(c.check.test)}${c.check.spec !== 'not_applicable' ? ' / ' + adEsc(c.check.spec) : ''}</span>` : '';
+            return `<div class="ad-cdisc ${c.status}">CDISC ${adEsc(c.domain)}: <b>${adEsc(c.testcd)}</b> ${adEsc(c.test_name)} <span class="ad-small">(${adEsc(c.nci_code)})</span>${sp}${c.status === 'toReview' ? adBadge('to review') : ''}${c.proposal ? ` <span class="ad-small" title="${adEsc(c.proposal)}">AI proposal</span>` : ''}${ck}</div>`;
+        }).join('');
     }
     function adOpen(kind, key) {
         const r = AD[kind][key];
@@ -1141,6 +1152,15 @@ def gen_details_component(details: dict, protocol_id: str) -> str:
         'act': details['attached'],
         'orphan': {str(i): r for i, r in enumerate(details['orphaned'])},
         'noact': {str(i): r for i, r in enumerate(details['no_activity'])},
+        'cdisc': {k: [{'domain': c['domain'], 'testcd': c['test']['testcd'], 'test_name': c['test']['test_name'],
+                       'nci_code': c['test']['nci_code'], 'status': c['review_status'],
+                       'proposal': c['proposal'] and c['proposal']['reason'],
+                       'spec': c['specialization'] and {f: c['specialization'][f]
+                                                        for f in ('id', 'specimen', 'method', 'unit')},
+                       'check': c['check'] and {'test': c['check']['test_verdict'],
+                                                'spec': c['check']['specialization_verdict'],
+                                                'reason': c['check']['reason']}}
+                      for c in v] for k, v in details['cdisc'].items()},
     }
     payload = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
     noact = ''.join(f'<li><a onclick="adOpen(\'noact\', \'{i}\')">{esc(r["section"])}</a> '
@@ -1156,11 +1176,16 @@ def gen_details_component(details: dict, protocol_id: str) -> str:
         blocks += ('<div class="comp-title">Orphaned: Activity not in this consolidation (soa-tables changed after '
                    f'doc-transcript built the details)</div><ul class="ad-list">{orphan}</ul>')
     open_txt = f'{s["open"]} open' if s['open'] else 'all decided'
+    cs = activity_details.cdisc_summary(details['cdisc'])
+    cdisc_txt = f' · {cs["links"]} CDISC links ({cs["open"]} to review)' if cs['links'] else ''
+    cdisc_note = (f' Lab items carry their CDISC test term (LB, MB, IS) and, where chosen, the Dataset Specialization with specimen and '
+                  f'unit (doc-transcript, matched by rule or proposed by AI, against cdisc-for-all; <a href="{aspects}/{protocol_id}_lab_cdisc_links.json">JSON</a> · '
+                  f'<a href="{aspects}/rdf/{protocol_id}_lab_cdisc_links.trig">RDF</a>); grey = to review.') if cs['links'] else ''
     return f'''
     <div class="comp start-open" id="activity-details">
         <div class="comp-header" onclick="toggleSection(this)">
             <div><span class="toggle-icon">▼</span><span class="comp-title">Activity details</span>
-            <span class="comp-desc">— {s["activities"]} Activities with {s["links"]} details and {s["items"]} items · review: {open_txt}</span></div>
+            <span class="comp-desc">— {s["activities"]} Activities with {s["links"]} details and {s["items"]} items · review: {open_txt}{cdisc_txt}</span></div>
         </div>
         <div class="comp-body">
             <div class="comp-note">Details from the protocol text, linked to the SoA Activities by doc-transcript (AI reading,
@@ -1169,7 +1194,7 @@ def gen_details_component(details: dict, protocol_id: str) -> str:
             <a href="{aspects}/{protocol_id}_activity_review.html">Review page</a> ·
             <a href="{aspects}/{protocol_id}_activity_review.json">JSON</a> ·
             <a href="{aspects}/rdf/{protocol_id}_activity_details.trig">RDF</a> ·
-            producer <code>{esc(view["producer_commit"][:7])}</code> · decisions <code>{esc(view["decisions_file"])}</code></div>
+            producer <code>{esc(view["producer_commit"][:7])}</code> · decisions <code>{esc(view["decisions_file"])}</code>{cdisc_note}</div>
             {f'<div style="padding: 8px 12px;">{blocks}</div>' if blocks else ''}
         </div>
     </div>
