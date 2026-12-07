@@ -18,6 +18,7 @@ from typing import Optional
 
 from .base import PipelineStepBase
 from . import config
+from . import activity_details
 from .corrections import review_status
 from .nav import NAV_CSS, nav_block, page_title
 
@@ -271,6 +272,12 @@ def discover_protocol_outputs(protocol_id: str, collection: str) -> dict:
                 result['matches_total'] = review_stats.get('total', 0)
                 result['matches_open'] = review_stats.get('open', 0)
     
+    # Activity details from doc-transcript (aspects/), when published for the protocol
+    view = activity_details.view_path(protocol_id, collection)
+    if view.exists():
+        result['activity_details'] = activity_details.summary(activity_details.read_view(view))
+        result['activity_details_dir'] = f"{protocol_id}/aspects"
+
     return result
 
 
@@ -688,6 +695,19 @@ def generate_index_html(collection: str) -> str:
                 cons_html += (f' <a href="{p["consolidated_file"]}#matches" class="decisions{" open" if n_open else ""}" title="Matches across tables that consolidation made on name similarity or nearly made, and how many still await a reviewer">'
                               f'matches: {state}</a>')
 
+        # Activity details column: where to read them (the consolidated view), the review page, the view JSON
+        # and the graph; counts and the state of the review.
+        ad_html = ''
+        if p.get('activity_details'):
+            ad, d = p['activity_details'], p['activity_details_dir']
+            ad_html = (f'<a href="{p["consolidated_file"]}#activity-details" class="link-table" title="Read the details in the consolidated SoA: the marker on an Activity row opens them">View</a>'
+                       f' <a href="{d}/{nct}_activity_review.html" class="link-review" title="Activity details review page (doc-transcript)">review</a>'
+                       f' <a href="{d}/{nct}_activity_review.json" class="link-json" title="Activity details view (JSON, activity-details-view 1.0)">json</a>'
+                       f' <a href="{d}/rdf/{nct}_activity_details.trig" class="link-rdf" title="Activity details graph (TriG), the record">RDF</a>'
+                       f'<br><span class="stats" title="Activities with details; details linked to them; detail items">{ad["activities"]} Activities · {ad["links"]} details · {ad["items"]} items</span>')
+            state = f'{ad["open"]} open' if ad['open'] else 'all decided'
+            ad_html += f' <span class="decisions{" open" if ad["open"] else ""}" title="Lines of the Activity details review still to decide">{state}</span>'
+
         # Redacted rows column: shown only where the protocol has any, as
         # "n / total" of unified activities (e.g. NCT04677179: 6 / 60).
         red_html = ''
@@ -733,6 +753,7 @@ def generate_index_html(collection: str) -> str:
             <td class="viz">{report_html}</td>
             <td class="viz grp-start">{cons_html}</td>
             <td class="stats">{red_html}</td>
+            <td class="viz grp-start">{ad_html}</td>
         </tr>'''
     
     def excluded_row(e: dict) -> str:
@@ -741,7 +762,7 @@ def generate_index_html(collection: str) -> str:
             <td class="nct">{esc(e['nct_id'])}</td><td class="sponsor">{esc(e['sponsor'])}</td>
             <td class="study-code">{esc(e['study_code'])}</td>
             <td class="acronym">{esc(e['study_acronym'])}</td>
-            <td class="excluded-reason" colspan="8">Not extractable &mdash; {esc(e['excluded_reason'])}</td>
+            <td class="excluded-reason" colspan="9">Not extractable &mdash; {esc(e['excluded_reason'])}</td>
         </tr>'''
 
     ready_rows = ''.join(protocol_row(p) for p in ready)
@@ -836,9 +857,9 @@ def generate_index_html(collection: str) -> str:
         <div class="table-wrap">
         <table>
             <thead><tr class="groups">
-                <th colspan="{id_cols}"></th><th class="grp" colspan="4" title="Layers 1 and 2 work table by table; the review checks each table against its source pages">Per table, against the source pages</th><th class="grp" colspan="2" title="Layer 3 unifies the tables of a protocol; its matches are reviewed in the consolidated view">Per protocol, across tables</th>
+                <th colspan="{id_cols}"></th><th class="grp" colspan="4" title="Layers 1 and 2 work table by table; the review checks each table against its source pages">Per table, against the source pages</th><th class="grp" colspan="2" title="Layer 3 unifies the tables of a protocol; its matches are reviewed in the consolidated view">Per protocol, across tables</th><th class="grp" title="Layer 4 is not soa-tables: doc-transcript reads the protocol text and links its details to the consolidated Activities">Per protocol, from the protocol text</th>
             </tr><tr>
-                <th>NCT ID</th><th>Sponsor</th><th>Study Code</th><th>Acronym</th><th>SoA pp</th><th>Source</th><th class="grp-start" title="Layer 1 — extraction JSON per table (viewer), with its table type">1. Extraction (JSON)</th><th title="Layer 2 — resolved JSON per table (viewer): IDs, hierarchy, relationships; table type after corrections">2. Resolution (JSON)</th><th title="Review the extraction against its source pages and take the open decisions">Extraction review</th><th title="The extractor's own account of the run (extraction log)">Log</th><th class="grp-start" title="Layer 3 — protocol-level unified SoA (HTML + JSON), and the review of its matches across tables">3. Consolidation (view + review, JSON)</th><th title="Unified activity rows whose name is redacted in the public protocol (CCI) — of total unified activities">Redacted</th>
+                <th>NCT ID</th><th>Sponsor</th><th>Study Code</th><th>Acronym</th><th>SoA pp</th><th>Source</th><th class="grp-start" title="Layer 1 — extraction JSON per table (viewer), with its table type">1. Extraction (JSON)</th><th title="Layer 2 — resolved JSON per table (viewer): IDs, hierarchy, relationships; table type after corrections">2. Resolution (JSON)</th><th title="Review the extraction against its source pages and take the open decisions">Extraction review</th><th title="The extractor's own account of the run (extraction log)">Log</th><th class="grp-start" title="Layer 3 — protocol-level unified SoA (HTML + JSON), and the review of its matches across tables">3. Consolidation (view + review, JSON)</th><th title="Unified activity rows whose name is redacted in the public protocol (CCI) — of total unified activities">Redacted</th><th class="grp-start" title="Details of the protocol text (panels, tests, procedures) linked to the consolidated Activities by doc-transcript, reviewed by a person">4. Activity details</th>
             </tr></thead>
             <tbody>
                 {ready_rows}

@@ -21,6 +21,7 @@ from . import config
 from .consolidation_corrections import corrections_path
 from .nav import NAV_CSS, nav_block, page_title
 from .placeholders import display_text
+from . import activity_details
 
 
 # =============================================================================
@@ -994,6 +995,160 @@ FROZEN_COL1_WIDTH = 340
 FROZEN_COL2_WIDTH = 60
 
 
+def details_mark(row: dict, entries: dict) -> str:
+    """The marker on an Activity row that has details: the number of details and items; opens the side panel."""
+    n = len(row['links'])
+    k = sum(activity_details.link_items(lk, entries[lk['entry_id']]) for lk in row['links'])
+    text = f"{n} detail{'s' if n != 1 else ''}" + (f" · {k} item{'s' if k != 1 else ''}" if k else '')
+    return (f'<button class="ad-mark" onclick="adOpen(\'act\', \'{esc(row["xact_id"])}\')" '
+            f'title="Activity details from the protocol text (doc-transcript)">{text}</button>')
+
+
+DETAILS_CSS = """
+        .ad-mark { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 600; line-height: 1.3;
+                   padding: 0 6px; border-radius: 9px; border: 1px solid #2e7d32; color: #1b5e20; background: #edf7ee;
+                   cursor: pointer; white-space: nowrap; }
+        .ad-mark:hover { background: #2e7d32; color: #fff; }
+        #ad-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 52vw); background: #fff; z-index: 20;
+                    border-left: 1px solid var(--line); box-shadow: -6px 0 18px rgba(0,0,0,.12); display: none;
+                    flex-direction: column; }
+        #ad-panel.open { display: flex; }
+        #ad-head { padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--head); }
+        #ad-head h2 { font-size: 15px; margin: 0 0 2px; }
+        #ad-close { float: right; font: inherit; font-size: 12px; padding: 2px 9px; border: 1px solid var(--line);
+                    border-radius: 4px; background: #fff; cursor: pointer; }
+        #ad-body { flex: 1; overflow: auto; }
+        #ad-det { padding: 8px 14px; }
+        #ad-page { border-top: 1px solid var(--line); }
+        #ad-pagehead { padding: 6px 14px; font-size: 12px; color: var(--muted); background: var(--head); }
+        #ad-img img { display: block; max-width: 100%; }
+        .ad-small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+        .ad-link { border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 8px 0; }
+        .ad-link.rejected { opacity: .55; }
+        .ad-items { margin: 6px 0; padding: 4px 8px; border-left: 3px solid var(--muted); font-size: 12px; }
+        .ad-items ul { margin: 2px 0 0 18px; }
+        .ad-q { font-size: 12px; padding: 4px 6px; margin: 3px 0; border-left: 3px solid var(--line); cursor: pointer; }
+        .ad-q:hover { background: #eef3fa; }
+        .ad-q.sel { border-left-color: #ffb300; background: #fff4d6; }
+        .ad-st { font-size: 11px; color: var(--muted); }
+        .ad-st.notFound, .ad-st.imagePage { color: #c62828; }
+        .ad-badge { display: inline-block; font-size: 11px; font-weight: normal; padding: 0 6px; border-radius: 8px;
+                    border: 1px solid; margin-left: 4px; }
+        .ad-badge.auto-accepted { color: #2e7d32; border-color: #2e7d32; }
+        .ad-badge.accepted { color: #fff; background: #2e7d32; border-color: #2e7d32; }
+        .ad-badge.rejected { color: #fff; background: #c62828; border-color: #c62828; }
+        .ad-badge.to-review, .ad-badge.partly-decided { color: #c77700; border-color: #c77700; }
+        .ad-list { margin: 4px 0 10px 18px; }
+        .ad-list li { margin: 3px 0; }
+        .ad-list a { color: var(--blue2); cursor: pointer; }
+"""
+
+DETAILS_JS = """
+    const adEsc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+    const adBadge = st => `<span class="ad-badge ${st.replace(' ', '-')}">${adEsc(st)}</span>`;
+    function adEntry(eid, link, row) {
+        const e = AD.entries[eid];
+        const st = link ? (link.decision ? (AD.ops[link.decision] === 'accept' ? 'accepted' : 'rejected')
+                                         : (row.auto ? 'auto-accepted' : 'to review')) : null;
+        let h = `<div class="ad-link ${st === 'rejected' ? 'rejected' : ''}"><b>${adEsc(e.kind)}: ${adEsc(e.label)}</b>${st ? adBadge(st) : ''}`;
+        if (link) h += `<div class="ad-small">linked by ${adEsc(link.by)}${link.program_check ? ', checked: ' + adEsc(link.program_check) : ''}; scope ${adEsc(link.scope)}${link.basis_found ? '' : '; basis text not found'}</div>`;
+        if (e.sections.length) h += `<div class="ad-small">section: ${adEsc(e.sections.join('; '))}</div>`;
+        if (e.items.length) {
+            const its = link && link.scope === 'items' ? link.items.map(k => e.items[k - 1]) : e.items;
+            h += `<div class="ad-items"><b>Items: ${its.length}${its.length < e.items.length ? ' of ' + e.items.length : ''}</b><ul>${its.map(it => `<li>${adEsc(it.item)} <span class="ad-st ${it.status}">[${it.status}]</span></li>`).join('')}</ul></div>`;
+        }
+        const at = Object.entries(e.attrs).filter(([k, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length));
+        if (at.length) h += `<div class="ad-small">${at.map(([k, v]) => `${adEsc(k)}: ${adEsc(typeof v === 'object' ? JSON.stringify(v) : v)}`).join('<br>')}</div>`;
+        if (e.ai_reason) h += `<div class="ad-small"><i>AI: ${adEsc(e.ai_reason)}</i></div>`;
+        e.quotes.forEach(q => h += `<div class="ad-q" data-p="${q.page}">p.${q.page} <span class="ad-st ${q.status}">[${q.status}]</span> ${adEsc(q.quote)}</div>`);
+        return h + '</div>';
+    }
+    function adOpen(kind, key) {
+        const r = AD[kind][key];
+        let det;
+        if (kind === 'noact') {
+            document.getElementById('ad-title').innerHTML = `(no SoA Activity) ${adEsc(r.section)} ${adBadge(r.status)}`;
+            document.getElementById('ad-sub').textContent = 'Details the AI placed at no SoA Activity';
+            det = r.entry_ids.map(e => adEntry(e, null, r)).join('');
+        } else {
+            document.getElementById('ad-title').innerHTML = `${adEsc(r.activity)} ${adBadge(r.status)}${kind === 'orphan' ? ' <span class="ad-badge rejected">orphaned</span>' : ''}`;
+            document.getElementById('ad-sub').innerHTML = `${adEsc(r.iri)} · <a href="${AD.aspects}/${AD.pid}_activity_review.html">review page</a>`;
+            det = r.links.map(l => adEntry(l.entry_id, l, r)).join('');
+        }
+        document.getElementById('ad-det').innerHTML = det;
+        document.getElementById('ad-img').innerHTML = '';
+        document.getElementById('ad-pagehead').textContent = 'Choose a quote to see its page.';
+        document.querySelectorAll('.ad-q').forEach(el => el.onclick = () => adPage(el));
+        document.getElementById('ad-panel').classList.add('open');
+        document.getElementById('ad-body').scrollTop = 0;
+        const q = document.querySelector('.ad-q'); if (q) adPage(q);
+    }
+    function adPage(el) {
+        document.querySelectorAll('.ad-q').forEach(x => x.classList.toggle('sel', x === el));
+        const p = el.dataset.p;
+        document.getElementById('ad-pagehead').textContent = `page ${p} of the protocol (the quote is not highlighted)`;
+        document.getElementById('ad-img').innerHTML = `<img src="${AD.aspects}/pages/${AD.pid}_p${p}.png" alt="page ${p}">`;
+    }
+    function adClose() { document.getElementById('ad-panel').classList.remove('open'); }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') adClose(); });
+"""
+
+
+def gen_details_component(details: dict, protocol_id: str) -> str:
+    """Activity details from doc-transcript: the side panel the row markers open, and a section listing the details
+    not tied to an SoA Activity and any orphaned rows. Reads the published view JSON; page images from aspects/pages/."""
+    view = details['view']
+    s = activity_details.summary(view)
+    aspects = '../../aspects'
+    data = {
+        'pid': protocol_id,
+        'aspects': aspects,
+        'entries': view['entries'],
+        'ops': {d['id']: d['op'] for d in view['decisions']},
+        'act': details['attached'],
+        'orphan': {str(i): r for i, r in enumerate(details['orphaned'])},
+        'noact': {str(i): r for i, r in enumerate(details['no_activity'])},
+    }
+    payload = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
+    noact = ''.join(f'<li><a onclick="adOpen(\'noact\', \'{i}\')">{esc(r["section"])}</a> '
+                    f'<span class="ad-small">{esc("; ".join(view["entries"][e]["label"] for e in r["entry_ids"]))}</span></li>'
+                    for i, r in enumerate(details['no_activity']))
+    orphan = ''.join(f'<li><a onclick="adOpen(\'orphan\', \'{i}\')">{esc(r["activity"])}</a> '
+                     f'<span class="ad-small">{esc(r["iri"].rsplit("/", 1)[1])} ({esc(r["xact_id"])} when built)</span></li>'
+                     for i, r in enumerate(details['orphaned']))
+    blocks = ''
+    if noact:
+        blocks += f'<div class="comp-title">Protocol details not tied to an SoA Activity</div><ul class="ad-list">{noact}</ul>'
+    if orphan:
+        blocks += ('<div class="comp-title">Orphaned: Activity not in this consolidation (soa-tables changed after '
+                   f'doc-transcript built the details)</div><ul class="ad-list">{orphan}</ul>')
+    open_txt = f'{s["open"]} open' if s['open'] else 'all decided'
+    return f'''
+    <div class="comp start-open" id="activity-details">
+        <div class="comp-header" onclick="toggleSection(this)">
+            <div><span class="toggle-icon">▼</span><span class="comp-title">Activity details</span>
+            <span class="comp-desc">— {s["activities"]} Activities with {s["links"]} details and {s["items"]} items · review: {open_txt}</span></div>
+        </div>
+        <div class="comp-body">
+            <div class="comp-note">Details from the protocol text, linked to the SoA Activities by doc-transcript (AI reading,
+            reviewed by a person; the graph is the record). The green marker on an Activity row opens its details, items and
+            quotes with the cited page.
+            <a href="{aspects}/{protocol_id}_activity_review.html">Review page</a> ·
+            <a href="{aspects}/{protocol_id}_activity_review.json">JSON</a> ·
+            <a href="{aspects}/rdf/{protocol_id}_activity_details.trig">RDF</a> ·
+            producer <code>{esc(view["producer_commit"][:7])}</code> · decisions <code>{esc(view["decisions_file"])}</code></div>
+            {f'<div style="padding: 8px 12px;">{blocks}</div>' if blocks else ''}
+        </div>
+    </div>
+    <div id="ad-panel"><div id="ad-head"><button id="ad-close" onclick="adClose()">close ✕</button><h2 id="ad-title"></h2>
+        <div id="ad-sub" class="ad-small"></div></div>
+        <div id="ad-body"><div id="ad-det"></div><div id="ad-page"><div id="ad-pagehead"></div><div id="ad-img"></div></div></div></div>
+    <script>
+    const AD = {payload};
+    {DETAILS_JS}
+    </script>'''
+
+
 def extract_column_identifier(column: dict) -> str:
     """Extract the property value that uniquely identifies this column."""
     pvs = column.get('property_values', [])
@@ -1045,8 +1200,8 @@ def get_cell_population_info(data: dict) -> tuple:
 
 
 def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors: PopulationColorMapper,
-                      anchored: set = None) -> str:
-    """Generate schedule grid for a segment."""
+                      anchored: set = None, details: Optional[dict] = None) -> str:
+    """Generate schedule grid for a segment. details: activity_details.load(...), marks Activities with details."""
     if not columns:
         return ""
     notes = build_note_index(data)
@@ -1253,6 +1408,8 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
         tables = ','.join(f"T{sr['table_num']}" for sr in ua.get('source_refs', []))
         
         amarks = note_marks(notes['acts'].get(xact_id, []), notes)
+        if details and xact_id in details['attached']:
+            amarks += details_mark(details['attached'][xact_id], details['view']['entries'])
         # The first grid row of an activity carries its xact_id as anchor (target of the
         # activity inventory's links); an activity shown in several segments is anchored once.
         row_id = ''
@@ -1316,12 +1473,14 @@ def gen_schedule_grid(data: dict, segment: str, columns: List[dict], pop_colors:
 # =============================================================================
 
 def generate_consolidated_html(data: dict, nav=None, row_names: Optional[dict] = None,
-                               corrections_doc: Optional[dict] = None) -> str:
+                               corrections_doc: Optional[dict] = None, details: Optional[dict] = None) -> str:
     """Generate complete consolidated HTML.
 
     row_names ((table_number, activity_id) -> activity_name, from the resolved
     tables) and corrections_doc (the consolidation corrections sidecar, if any)
-    feed the 'Matches across tables' section."""
+    feed the 'Matches across tables' section. details (activity_details.load, if
+    the protocol has Activity details from doc-transcript) marks the Activity rows
+    and adds the side panel."""
     protocol_id = data.get('protocol_id', 'Unknown')
     meta = data.get('consolidation_metadata', {})
     
@@ -1539,10 +1698,11 @@ def generate_consolidated_html(data: dict, nav=None, row_names: Optional[dict] =
         .legend-item {{ display: flex; align-items: center; gap: 6px; }}
         .legend-color {{ width: 16px; height: 12px; border-radius: 2px; border: 1px solid var(--line); }}
         .legend-section {{ font-weight: 600; color: var(--ink); margin-left: 6px; }}
+        {DETAILS_CSS if details else ''}
     """
     
     anchored = set()
-    grids = ''.join(gen_schedule_grid(data, segment, segments[segment], pop_colors, anchored)
+    grids = ''.join(gen_schedule_grid(data, segment, segments[segment], pop_colors, anchored, details)
                     for segment in ['main', 'domain', 'track', 'subsidiary'] if segments.get(segment))
 
     html = f'''<!DOCTYPE html>
@@ -1581,6 +1741,7 @@ def generate_consolidated_html(data: dict, nav=None, row_names: Optional[dict] =
     </div>
     
     {grids}
+    {gen_details_component(details, protocol_id) if details else ''}
     {gen_matches_component(build_matches_model(data, row_names, corrections_doc))}
     {gen_metadata_component(data)}
     {gen_tables_component(data, pop_colors)}
@@ -1701,7 +1862,9 @@ class VisualizeStep(PipelineStepBase):
             sidecar = corrections_path(consolidated_dir, protocol_id)
             corrections_doc = json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else None
 
-            html = generate_consolidated_html(consolidated_data, nav, row_names, corrections_doc)
+            details = activity_details.load(protocol_id, collection, consolidated_data,
+                                            [json.loads(rf.read_text(encoding="utf-8")) for rf in resolved_files])
+            html = generate_consolidated_html(consolidated_data, nav, row_names, corrections_doc, details)
             
             output_file = consolidated_dir / f"{protocol_id}_consolidated.html"
             output_file.write_text(html)
