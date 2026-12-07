@@ -277,6 +277,7 @@ def discover_protocol_outputs(protocol_id: str, collection: str) -> dict:
     if view.exists():
         result['activity_details'] = activity_details.summary(activity_details.read_view(view))
         result['activity_details_dir'] = f"{protocol_id}/aspects"
+    result['traits'] = activity_details.traits(protocol_id)
 
     return result
 
@@ -650,6 +651,11 @@ def generate_index_html(collection: str) -> str:
                 f'<a href="{sf["path"]}" class="{sf["css_class"]}" title="{esc(sf["filename"])}">{sf["label"]}</a>'
             )
         source_html = ' '.join(source_links) if source_links else ''
+        # Known hard spots of the document (document_traits.csv at the repo root), hover lists them
+        if p['traits']:
+            hover = '\n'.join(f'{t["trait"]}' + (f' (p. {t["pages"]})' if t['pages'] else '') + f': {t["note"]}' for t in p['traits'])
+            source_html += (f'<br><a href="../../../document_traits.csv" class="traits" title="{esc(hover)}">'
+                            f'hard spots: {len(p["traits"])}</a>')
         
         # Extraction JSON column
         ext_json_parts = []
@@ -827,6 +833,8 @@ def generate_index_html(collection: str) -> str:
         .decisions.open { color: var(--warn); font-weight: 600; }
         a.decisions { text-decoration: none; }
         a.decisions:hover { text-decoration: underline; }
+        a.traits { font-size: 11px; color: var(--warn); text-decoration: none; white-space: nowrap; }
+        a.traits:hover { text-decoration: underline; }
 
         .pending { color: #9aa4af; font-style: italic; font-size: 11px; }
         .pending-row { opacity: 0.55; }
