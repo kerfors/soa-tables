@@ -107,6 +107,9 @@ def test_aspects_file_holds_every_aspect_graph(built):
     expected = {f"<{p}>" for p in g.objects(dist, RL.R.DCT.hasPart)}
     assert {line.rsplit(" ", 2)[-2] for line in lines} == expected and len(expected) == len(trigs) == info["aspect_graphs"]
     assert str(g.value(g.value(dist, RL.SPDX.checksum), RL.SPDX.checksumValue)) == hashlib.sha256(data).hexdigest()
+    producers = RL.dump_aspects(trigs)[2]
+    assert {str(o) for o in g.objects(dist, RL.R.PROV.wasDerivedFrom)} == \
+        {f"https://github.com/kerfors/doc-transcript/tree/{p}" for p in producers}
 
 
 def test_vocabulary_is_the_shapes_at_the_code_commit(built):
