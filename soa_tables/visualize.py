@@ -1021,7 +1021,9 @@ DETAILS_CSS = """
         #ad-det { padding: 8px 14px; }
         #ad-page { border-top: 1px solid var(--line); }
         #ad-pagehead { padding: 6px 14px; font-size: 12px; color: var(--muted); background: var(--head); }
+        #ad-img .pagewrap { position: relative; }
         #ad-img img { display: block; max-width: 100%; }
+        .ad-hl { position: absolute; background: rgba(255,179,0,.35); outline: 2px solid #ffb300; }
         .ad-small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
         .ad-link { border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 8px 0; }
         .ad-link.rejected { opacity: .55; }
@@ -1060,7 +1062,7 @@ DETAILS_JS = """
         const at = Object.entries(e.attrs).filter(([k, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length));
         if (at.length) h += `<div class="ad-small">${at.map(([k, v]) => `${adEsc(k)}: ${adEsc(typeof v === 'object' ? JSON.stringify(v) : v)}`).join('<br>')}</div>`;
         if (e.ai_reason) h += `<div class="ad-small"><i>AI: ${adEsc(e.ai_reason)}</i></div>`;
-        e.quotes.forEach(q => h += `<div class="ad-q" data-p="${q.page}">p.${q.page} <span class="ad-st ${q.status}">[${q.status}]</span> ${adEsc(q.quote)}</div>`);
+        e.quotes.forEach((q, j) => h += `<div class="ad-q" data-k="${eid}/${j}" data-p="${q.page}">p.${q.page} <span class="ad-st ${q.status}">[${q.status}]</span> ${adEsc(q.quote)}</div>`);
         return h + '</div>';
     }
     function adOpen(kind, key) {
@@ -1078,16 +1080,20 @@ DETAILS_JS = """
         document.getElementById('ad-det').innerHTML = det;
         document.getElementById('ad-img').innerHTML = '';
         document.getElementById('ad-pagehead').textContent = 'Choose a quote to see its page.';
-        document.querySelectorAll('.ad-q').forEach(el => el.onclick = () => adPage(el));
+        document.querySelectorAll('.ad-q').forEach(el => el.onclick = () => adPage(el, true));
         document.getElementById('ad-panel').classList.add('open');
         document.getElementById('ad-body').scrollTop = 0;
-        const q = document.querySelector('.ad-q'); if (q) adPage(q);
+        const q = document.querySelector('.ad-q'); if (q) adPage(q, false);
     }
-    function adPage(el) {
+    function adPage(el, scroll) {
         document.querySelectorAll('.ad-q').forEach(x => x.classList.toggle('sel', x === el));
-        const p = el.dataset.p;
-        document.getElementById('ad-pagehead').textContent = `page ${p} of the protocol (the quote is not highlighted)`;
-        document.getElementById('ad-img').innerHTML = `<img src="${AD.aspects}/pages/${AD.pid}_p${p}.png" alt="page ${p}">`;
+        const p = el.dataset.p, bs = AD.boxes[el.dataset.k];
+        document.getElementById('ad-pagehead').textContent = `page ${p} of the protocol` +
+            (bs.length ? '' : ' (no highlight: the quote is not on the text layer of this page)');
+        document.getElementById('ad-img').innerHTML = `<div class="pagewrap"><img src="${AD.aspects}/pages/${AD.pid}_p${p}.png" alt="page ${p}">` +
+            bs.map(b => `<div class="ad-hl" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"></div>`).join('') + '</div>';
+        const img = document.querySelector('#ad-img img'), hl = document.querySelector('.ad-hl');
+        if (scroll) img.onload = () => (hl || img).scrollIntoView({block: 'center'});
     }
     function adClose() { document.getElementById('ad-panel').classList.remove('open'); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') adClose(); });
@@ -1104,6 +1110,7 @@ def gen_details_component(details: dict, protocol_id: str) -> str:
         'pid': protocol_id,
         'aspects': aspects,
         'entries': view['entries'],
+        'boxes': view['boxes'],
         'ops': {d['id']: d['op'] for d in view['decisions']},
         'act': details['attached'],
         'orphan': {str(i): r for i, r in enumerate(details['orphaned'])},

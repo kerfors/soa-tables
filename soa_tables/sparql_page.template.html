@@ -35,7 +35,10 @@
      Where a protocol has a published <a href="https://github.com/kerfors/doc-transcript">doc-transcript</a> structure
      graph (<code>doc-transcript/rdf/{protocol}_structure.trig</code>, named graph <code>{file}/csp-text-v1</code>), it
      is loaded too; its table boxes link to the soa-tables tables with <code>dct:hasPart</code>. Terms (<code>ct:</code>):
-     <a href="https://kerfors.github.io/doc-transcript/id/terms/">doc-transcript terms</a>.</p>
+     <a href="https://kerfors.github.io/doc-transcript/id/terms/">doc-transcript terms</a>.
+     Where a protocol has published aspect graphs from doc-transcript (<code>aspects/rdf/{protocol}_{aspect}.trig</code>,
+     e.g. the Activity details, named graph <code>{file}/activity-details-v1</code>), they are loaded too; they link
+     to the soa-tables unified activities with <code>ct:activity</code>.</p>
 
   <div id="status">Loading&hellip;</div>
 
@@ -140,13 +143,24 @@ const structures = (await Promise.all(register.map(async (r) => {
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   return res.text();
 }))).filter((s) => s !== null);
+// aspect graphs (doc-transcript), published under aspects/rdf/ where they exist (404: not published)
+const ASPECTS = __ASPECTS_JSON__;
+const aspects = (await Promise.all(register.flatMap((r) => ASPECTS.map(async (a) => {
+  const path = `collections/${r.collection}/protocols/${r.protocol_key}/aspects/rdf/${r.protocol_key}_${a}.trig`;
+  const res = await fetch(path);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return res.text();
+})))).filter((s) => s !== null);
 const t1 = performance.now();
 for (const s of texts) store.load(s, { format: "application/trig" });
 for (const s of structures) store.load(s, { format: "application/trig" });
+for (const s of aspects) store.load(s, { format: "application/trig" });
 store.load(VOCABULARY, { format: "text/turtle", to_graph_name: ox.namedNode("__VOCABULARY_GRAPH__") });
 const t2 = performance.now();
-const mb = texts.concat(structures).reduce((a, s) => a + s.length, 0) / 1e6;
-$("status").textContent = `Loaded ${register.length} protocols and ${structures.length} doc-transcript structure graphs ` +
+const mb = texts.concat(structures, aspects).reduce((a, s) => a + s.length, 0) / 1e6;
+$("status").textContent = `Loaded ${register.length} protocols, ${structures.length} doc-transcript structure graphs ` +
+  `and ${aspects.length} aspect graphs ` +
   `(${mb.toFixed(1)} MB TriG), ${store.size.toLocaleString("en")} quads. ` +
   `Fetch ${((t1 - t0) / 1000).toFixed(1)} s, parse and load ${((t2 - t1) / 1000).toFixed(1)} s.`;
 

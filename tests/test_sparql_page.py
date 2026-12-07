@@ -6,7 +6,7 @@ The page runs the queries in the browser with Oxigraph; here the same files run 
 - the generated page embeds every query and the vocabulary unchanged, pins the Oxigraph version and leaves no
   placeholder;
 - against the collections checkout (skipped when no TriG is built): every query returns rows over all TriG files,
-  the doc-transcript structure graphs included (as the page loads them).
+  the doc-transcript structure graphs and aspect graphs included (as the page loads them).
 Counts are not fixed here: they change with the data. The browser check is the same counts on the page as rdflib's.
 """
 
@@ -23,6 +23,7 @@ QUERIES = S.load_queries()
 QUERY_IDS = [q["name"] for q in QUERIES]
 TRIGS = sorted(config.COLLECTIONS_ROOT.glob("*/protocols/*/soa-tables/rdf/*_facts.trig"))
 STRUCTURE_TRIGS = sorted(config.COLLECTIONS_ROOT.glob("*/protocols/*/doc-transcript/rdf/*_structure.trig"))
+ASPECT_TRIGS = sorted(p for a in S.ASPECTS for p in config.COLLECTIONS_ROOT.glob(f"*/protocols/*/aspects/rdf/*_{a}.trig"))
 
 
 @pytest.mark.parametrize("query", QUERIES, ids=QUERY_IDS)
@@ -35,7 +36,7 @@ def test_page_embeds_every_query_and_pins_oxigraph():
     html = S.generate_sparql_page_html()
     assert f"https://cdn.jsdelivr.net/npm/oxigraph@{S.OXIGRAPH_VERSION}/web.js" in html
     assert "__OXIGRAPH_VERSION__" not in html and "__QUERIES_JSON__" not in html
-    assert "__VOCABULARY_JSON__" not in html and "__VOCABULARY_GRAPH__" not in html
+    assert "__VOCABULARY_JSON__" not in html and "__VOCABULARY_GRAPH__" not in html and "__ASPECTS_JSON__" not in html
     assert json.dumps(S.VOCABULARY.read_text(encoding="utf-8"), ensure_ascii=False).replace("</", "<\\/") in html  # B54
     for q in QUERIES:
         assert json.dumps(q["text"], ensure_ascii=False).replace("</", "<\\/") in html, q["name"]
@@ -46,7 +47,7 @@ def dataset():
     if not TRIGS:
         pytest.skip("no TriG built in the collections checkout")
     ds = rdflib.Dataset()
-    for path in TRIGS + STRUCTURE_TRIGS:
+    for path in TRIGS + STRUCTURE_TRIGS + ASPECT_TRIGS:
         ds.parse(path, format="trig")
     ds.graph(rdflib.URIRef(S.VOCABULARY_GRAPH)).parse(S.VOCABULARY, format="turtle")  # as the page loads it
     return ds
