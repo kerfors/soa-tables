@@ -15,7 +15,8 @@ IRIs: the series {B}dataset, a release {B}dataset/{VERSION}, its distributions {
 
 Refuses unless VERSION is new and later than every release, both repositories are clean, every graph carries the same
 code commit, and the committed TriG checks of tests/test_rdf.py pass (parse, conform, round trip, equal a fresh build,
-pins hold, one TriG per transcription). Same graphs and version: byte-identical outputs.
+pins hold, one TriG per transcription), and no Activity IRI of an earlier release now has another st:name
+(identity.md, Promise to consumers). Same graphs and version: byte-identical outputs.
 
 Usage: python tools/release.py VERSION OUT
 """
@@ -51,6 +52,8 @@ SERIES = URIRef(I.BASE + "dataset")
 VOCABULARIES = [str(R.ST), str(R.PROV), str(R.DCT), str(R.FABIO), str(R.DOCO), "http://www.w3.org/2004/02/skos/core#"]
 VOCAB_NAME = "soa-tables-vocabulary.ttl"
 CT = Namespace("https://kerfors.github.io/doc-transcript/id/terms/")
+ACTIVITY_TYPES = (R.ST.UnifiedActivity, R.ST.SourceActivityRow)
+FACTS_PATH_RE = re.compile(r"/soa-tables/rdf/[^/]+_facts\.trig$")
 
 DCAT = Namespace("http://www.w3.org/ns/dcat#")
 VOID = Namespace("http://rdfs.org/ns/void#")
@@ -209,6 +212,37 @@ def describe(version, prev, collections_commit, code_commit, counts, nq: bytes, 
     return g
 
 
+def activity_names(top: Path, commit: str) -> dict:
+    """Every Activity IRI (unified activity and source row) and its st:name, in the transcription TriGs at a commit."""
+    names = {}
+    for path in _git(top, "ls-tree", "-r", "--name-only", commit).splitlines():
+        if not FACTS_PATH_RE.search(path):
+            continue
+        ds = rdflib.Dataset()
+        ds.parse(data=_git(top, "show", f"{commit}:{path}"), format="trig")
+        for t in ACTIVITY_TYPES:
+            for s, _, _, _ in ds.quads((None, RDF.type, t, None)):
+                names[str(s)] = str(next(o for _, _, o, _ in ds.quads((s, R.ST.name, None, None))))
+    return names
+
+
+def release_commits(releases: Path) -> list:
+    """(version, collections commit) of every earlier release, oldest first, from their descriptions."""
+    versions = sorted((p.name for p in releases.iterdir() if (p / "dataset.ttl").is_file()), key=version_key) \
+        if releases.is_dir() else []
+    out = []
+    for v in versions:
+        d = rdflib.Graph().parse(releases / v / "dataset.ttl", format="turtle")
+        source = str(d.value(release_iri(v), R.PROV.wasDerivedFrom))
+        out.append((v, source.rsplit("/", 1)[1]))
+    return out
+
+
+def name_changes(earlier: dict, current: dict) -> list:
+    """(IRI, earlier name, current name) for every Activity IRI whose st:name differs from the name it had before."""
+    return sorted((i, earlier[i], current[i]) for i in current if i in earlier and earlier[i] != current[i])
+
+
 def index(releases: Path) -> rdflib.Graph:
     """The series and every release under releases/, from their descriptions."""
     g = _bind(rdflib.Graph())
@@ -277,6 +311,15 @@ def check(version: str, top: Path, releases: Path):
                             "-k", "committed_trig or trig_built_for_every"], cwd=config.REPO_ROOT, env=env)
     if tests.returncode:
         raise SystemExit("the committed TriG checks failed: no release")
+    earlier = {}
+    for _, commit in release_commits(releases):
+        for iri, name in activity_names(top, commit).items():
+            earlier.setdefault(iri, name)
+    changed = name_changes(earlier, activity_names(top, "HEAD"))
+    if changed:
+        shown = "\n".join(f"  {i}: {a!r} -> {b!r}" for i, a, b in changed[:20])
+        raise SystemExit(f"{len(changed)} Activity IRI(s) now name another activity than in an earlier release "
+                         f"(identity.md, Promise to consumers): no release\n{shown}")
 
 
 def main(argv=None):

@@ -131,8 +131,27 @@ A re-extraction is a new transcription of the same file. Its printed positions a
 - When a re-extraction is adopted on purpose, the producer segment goes up (`soa-tables-v2`) and an explicit
   old → new map is written, made by matching on labels and printed values, with unmatched elements listed for review.
 
+## Promise to consumers
+
+Decided 2026-12-08 with doc-transcript, whose Activity details link protocol text to unified activities (2,486 links
+to 1,057 IRIs at that date).
+
+- An Activity IRI (a source row `t01-r016` or a unified activity `u-t01-r016`) under a producer segment always names
+  the same activity. A retired IRI is never reused.
+- A redacted row has no printed name to check against (see Redacted rows); for it the promise rests on the producer
+  segment alone.
+- A release fails if an Activity IRI of any earlier release now has another `st:name` (`tools/release.py`).
+- When the producer segment goes up, the old → new map above is published as RDF: a crosswalk at a fixed path in
+  soa-tables-collections, `dct:isReplacedBy` for a single successor, `st:` terms for merged, split and no successor,
+  and a `prov:Activity` for the step (from and to commits). The terms are minted in `st:`, so soa-tables does not depend
+  on a consumer's vocabulary. Path and terms are fixed when the first bump is planned (backlog B60).
+- A bump changes every Activity IRI, also of rows that did not move, and every consumer link must be re-pointed.
+  Row ids from the printed name would avoid that. They are considered only when a bump is planned, after measuring
+  name stability between the two extraction sweeps (B60).
+
 ## Checks
 
 - Mint twice from the same input: the same set of IRIs.
 - Mint for all collections: no two elements share a local id under the same `{M}`.
 - Unified properties: every anchor passes the `property_id` check.
+- Release: no Activity IRI of an earlier release has another `st:name` at HEAD.

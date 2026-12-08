@@ -4,6 +4,7 @@ Built twice into temporary folders from the collections checkout (skipped when n
 times; the N-Quads file holds every transcription graph and nothing else; the DCAT + VoID description counts, sizes
 and checksums match the files; IRIs and download URLs follow the pattern; a second release points back to the first
 and the series index lists both. The repository checks (clean trees, the committed TriG tests) run only in main().
+Activity names: a changed st:name for a known Activity IRI is found, and every earlier release's names hold at HEAD.
 """
 
 import gzip
@@ -135,3 +136,21 @@ def test_check_refuses_an_existing_or_earlier_version(tmp_path):
             RL.check(v, tmp_path, tmp_path / "releases")
     with pytest.raises(SystemExit):
         RL.check("2026-12-4", tmp_path, tmp_path / "releases")
+
+
+def test_name_changes_finds_a_changed_name():
+    earlier = {"a": "Vital signs", "b": "ECG", "c": "Urine drug screen"}
+    current = {"a": "Vital signs", "b": "12-lead ECG", "d": "Height"}
+    assert RL.name_changes(earlier, current) == [("b", "ECG", "12-lead ECG")]
+
+
+def test_earlier_release_activity_names_hold_at_head():
+    releases = TOP / "releases"
+    commits = RL.release_commits(releases)
+    if not TRIGS or not commits:
+        pytest.skip("no built TriG or no earlier release")
+    earlier = {}
+    for _, commit in commits:
+        for iri, name in RL.activity_names(TOP, commit).items():
+            earlier.setdefault(iri, name)
+    assert RL.name_changes(earlier, RL.activity_names(TOP, "HEAD")) == []
