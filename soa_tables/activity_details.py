@@ -67,40 +67,6 @@ def summary(view: dict) -> dict:
     }
 
 
-CDISC_SCHEMA = "cdisc-links-view 1.0"
-CDISC_ASPECTS = ["lab"]  # {pid}_{aspect}_cdisc_links.json, doc-transcript
-
-
-def cdisc_links(protocol_id: str, collection: str, view: dict) -> dict:
-    """The protocol's CDISC links (doc-transcript view JSON, schema cdisc-links-view 1.0) keyed by what they point at in
-    the Activity details view: "{entry_id}/{item position from 1}" for a detail item, "{entry_id}" for a detail.
-    Each value is the list of links as published. Empty when none is published."""
-    detail_base = view["file_iri"] + "/activity-details-v1/"
-    out = {}
-    for aspect in CDISC_ASPECTS:
-        path = view_path(protocol_id, collection).parent / f"{protocol_id}_{aspect}_cdisc_links.json"
-        if not path.exists():
-            continue
-        cv = json.loads(path.read_text(encoding="utf-8"))
-        if cv["schema"] != CDISC_SCHEMA:
-            raise ValueError(f"{path}: schema {cv['schema']}, expected {CDISC_SCHEMA}")
-        for link in cv["links"]:
-            if not link["target"].startswith(detail_base):
-                raise ValueError(f"{path}: {link['link']} points at {link['target']}, not into {detail_base}")
-            key = link["target"][len(detail_base):].replace("/item/", "/")
-            eid, _, k = key.partition("/")
-            if eid not in view["entries"] or (k and not 1 <= int(k) <= len(view["entries"][eid]["items"])):
-                raise ValueError(f"{path}: {link['link']} points at {key}, not in the Activity details view")
-            out.setdefault(key, []).append(link)
-    return out
-
-
-def cdisc_summary(links: dict) -> dict:
-    """Counts for the collection index."""
-    flat = [lk for v in links.values() for lk in v]
-    return {"links": len(flat), "open": sum(1 for lk in flat if lk["review_status"] == "toReview")}
-
-
 def load(protocol_id: str, collection: str, consolidated: dict, resolved: list) -> dict | None:
     """The protocol's Activity details joined to its unified activities, or None when it has none.
 
@@ -126,5 +92,4 @@ def load(protocol_id: str, collection: str, consolidated: dict, resolved: list) 
         else:
             attached[xact] = row
     return {"view": view, "attached": attached, "orphaned": orphaned,
-            "no_activity": [r for r in view["rows"] if r["kind"] == "no_activity"],
-            "cdisc": cdisc_links(protocol_id, collection, view)}
+            "no_activity": [r for r in view["rows"] if r["kind"] == "no_activity"]}
