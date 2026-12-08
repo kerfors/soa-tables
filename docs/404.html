@@ -266,10 +266,23 @@ store.load(await get(trigUrl), { format: "application/trig" });
 const dtRes = await fetch(dtUrl);
 if (dtRes.ok) store.load(await dtRes.text(), { format: "application/trig" });
 else if (dtRes.status !== 404) throw new Error(`${dtUrl}: HTTP ${dtRes.status}`);
-const from = `${row.protocol_key}_facts.trig` + (dtRes.ok ? ` and ${row.protocol_key}_structure.trig` : "");
+let from = `${row.protocol_key}_facts.trig` + (dtRes.ok ? ` and ${row.protocol_key}_structure.trig` : "");
 if (dtRes.ok) ctx = ctx.replace("</ul>", `  <li>Document transcript (structure):
     <a href="${dtUrl}">${esc(row.protocol_key)}_structure.trig</a></li>
 </ul>`);
+// doc-transcript Activity details {M}/activity-details-v1 and the cumulative element IRI crosswalk, where published
+for (const [url, what] of [
+  [`${protoDir}aspects/rdf/${row.protocol_key}_activity_details.trig`, "Activity details"],
+  [`${protoDir}doc-transcript/rdf/${row.protocol_key}_crosswalk.trig`, "Retired element IRIs (crosswalk)"]]) {
+  const res = await fetch(url);
+  if (res.status === 404) continue;
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  store.load(await res.text(), { format: "application/trig" });
+  const file = url.slice(url.lastIndexOf("/") + 1);
+  from += ` and ${file}`;
+  ctx = ctx.replace("</ul>", `  <li>${what}: <a href="${url}">${esc(file)}</a></li>
+</ul>`);
+}
 // B56: term links from this graph open the vocabulary it was built against
 const built = store.query(`SELECT ?c WHERE { GRAPH ?g { ?t <${BASE}terms/codeCommit> ?c } }`);
 termCommit = built.length === 1 ? built[0].get("c").value : null;
@@ -302,10 +315,48 @@ if (stType === BASE + "terms/Page") {
     : `<p class="note">Page ${n} is not in the published SoA excerpt, so there is no rendered image.</p>`;
 }
 
+// a doc-transcript page, or an element on a page: the page image where one is published (SoA excerpt or Activity details)
+if (!pageHtml.includes("<img")) {
+  const CT = "https://kerfors.github.io/doc-transcript/id/terms/";
+  const own = iri.match(/\/page\/(\d+)$/);
+  const on = out.find((b) => b.get("p").value === CT + "onPage" || b.get("p").value === CT + "firstPage");
+  const pm = own ? own : on && on.get("o").value.match(/\/page\/(\d+)$/);
+  if (pm) {
+    const n = Number(pm[1]);
+    let src = null;
+    const pj = await fetch(`${protoDir}${row.protocol_key}_soa_pages/pages.json`);
+    if (pj.ok) {
+      const p = (await pj.json()).pages.find((x) => x.physical_page === n);
+      if (p) src = `${protoDir}${row.protocol_key}_soa_pages/${p.file}`;
+    }
+    if (!src) {
+      const a = `${protoDir}aspects/pages/${row.protocol_key}_p${n}.png`;
+      if ((await fetch(a, { method: "HEAD" })).ok) src = a;
+    }
+    const where = own ? "" : iri.includes("/el/") ? ", where this element starts" : ", which this is on";
+    pageHtml = src
+      ? `<h2>Printed page</h2><p class="note">Page ${n} of the file of record${where}.</p>
+         <a href="${src}"><img class="page" src="${src}" alt="Page ${n}"></a>`
+      : `<p class="note">Page ${n} of the file of record${where} has no published image: images are
+         published for SoA pages and for pages that Activity details quote.</p>`;
+  }
+}
+// a retired element IRI: never reused; the crosswalk names what replaced it
+const XW = { "http://purl.org/dc/terms/isReplacedBy": "Replaced by",
+  "https://kerfors.github.io/doc-transcript/id/terms/mergedInto": "Merged into",
+  "https://kerfors.github.io/doc-transcript/id/terms/splitInto": "Split into" };
+const retired = out.filter((b) => XW[b.get("p").value] ||
+  b.get("p").value === "https://kerfors.github.io/doc-transcript/id/terms/retiredAs");
+const retiredHtml = !retired.length ? "" : `<p><strong>Retired IRI.</strong> ` +
+  (retired.some((b) => XW[b.get("p").value])
+    ? retired.filter((b) => XW[b.get("p").value]).map((b) => `${XW[b.get("p").value]} ${objectCell(b.get("o"))}`).join("; ")
+    : "No successor") + `. See the crosswalk below.</p>`;
+
 const label = labels.get(iri);
 done(label || short(iri),
   `<span title="${esc(iri)}">${esc(iri)}</span><br>` +
   types.map((t) => termCell(t)).join(", ") + (stType && termLabel.get(stType) ? ` &mdash; ${esc(termLabel.get(stType))}` : ""),
+  retiredHtml +
   `<h2>Properties</h2>` + propertyTable(rest.map((b) => [termCell(b.get("p").value), objectCell(b.get("o"))]), ["property", "value"]) +
   pageHtml +
   `<h2>Referred to by</h2>` +
