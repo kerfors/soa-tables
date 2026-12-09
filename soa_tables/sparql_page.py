@@ -5,7 +5,8 @@ Writes sparql.html at the collections repository root: a static page that
 reads register.csv, fetches every protocol's TriG and loads it into an
 in-browser Oxigraph store (WebAssembly, pinned from jsdelivr), with the
 example queries in an editor. Where a protocol has published aspect graphs
-(aspects/rdf/{protocol}_{aspect}.trig, doc-transcript; ASPECTS names them), they are loaded too. The example queries are the .rq files in
+(aspects/rdf/{protocol}_{aspect}.trig, doc-transcript; ASPECTS names them), they are loaded too, and so are
+doc-transcript's graphs beside its structure graph (doc-transcript/rdf/{protocol}_{graph}.trig; DOC_TRANSCRIPT_GRAPHS). The example queries are the .rq files in
 schemas/rdf/queries/, then those in doc-transcript's queries/ (sibling
 checkout, config.DOC_TRANSCRIPT_ROOT; named doc-transcript/{stem}), embedded
 in the page; tests/test_sparql_page.py runs the same files with rdflib. The vocabulary (the shapes file: terms, shapes and
@@ -27,6 +28,8 @@ TEMPLATE = config.PKG_DIR / "sparql_page.template.html"
 VOCABULARY = config.REPO_ROOT / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 VOCABULARY_GRAPH = "urn:vocabulary"
 ASPECTS = ["activity_details"]
+# doc-transcript graphs beside the structure graph: printed context links, IRI crosswalk, reviewed overrides
+DOC_TRANSCRIPT_GRAPHS = ["structure", "context", "crosswalk", "overrides"]
 
 
 def read_queries(folder, prefix="") -> list:
@@ -57,6 +60,7 @@ def generate_sparql_page_html() -> str:
             .replace("__QUERIES_JSON__", queries_json)
             .replace("__VOCABULARY_GRAPH__", VOCABULARY_GRAPH)
             .replace("__ASPECTS_JSON__", json.dumps(ASPECTS))
+            .replace("__DOC_TRANSCRIPT_GRAPHS_JSON__", json.dumps(DOC_TRANSCRIPT_GRAPHS))
             .replace("__VOCABULARY_JSON__", vocabulary_json))
 
 
