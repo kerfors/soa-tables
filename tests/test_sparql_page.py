@@ -6,7 +6,7 @@ The page runs the queries in the browser with Oxigraph; here the same files run 
 - the generated page embeds every query and the vocabulary unchanged, pins the Oxigraph version and leaves no
   placeholder;
 - against the collections checkout (skipped when no TriG is built): every query returns rows over all TriG files,
-  the doc-transcript graphs (structure, context, crosswalk, overrides) and aspect graphs included (as the page loads them).
+  the doc-transcript graphs (structure, context, crosswalk, overrides, notes) and aspect graphs included (as the page loads them).
 Counts are not fixed here: they change with the data. The browser check is the same counts on the page as rdflib's.
 """
 

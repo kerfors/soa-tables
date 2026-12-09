@@ -28,8 +28,9 @@ TEMPLATE = config.PKG_DIR / "sparql_page.template.html"
 VOCABULARY = config.REPO_ROOT / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 VOCABULARY_GRAPH = "urn:vocabulary"
 ASPECTS = ["activity_details"]
-# doc-transcript graphs beside the structure graph: printed context links, IRI crosswalk, reviewed overrides
-DOC_TRANSCRIPT_GRAPHS = ["structure", "context", "crosswalk", "overrides"]
+# doc-transcript graphs beside the structure graph: printed context links, IRI crosswalk, reviewed overrides,
+# printed notes (abbreviation entries, footnote references)
+DOC_TRANSCRIPT_GRAPHS = ["structure", "context", "crosswalk", "overrides", "notes"]
 
 
 def read_queries(folder, prefix="") -> list:

@@ -36,8 +36,9 @@
      graph (<code>doc-transcript/rdf/{protocol}_structure.trig</code>, named graph <code>{file}/csp-text-v1</code>), it
      is loaded too; its table boxes link to the soa-tables tables with <code>dct:hasPart</code>. So are the doc-transcript
      graphs beside it where published: printed context links (<code>{protocol}_context.trig</code>: section, list lead,
-     column header, column group), the crosswalk of retired element IRIs (<code>{protocol}_crosswalk.trig</code>) and
-     reviewed overrides (<code>{protocol}_overrides.trig</code>). Terms (<code>ct:</code>):
+     column header, column group), the crosswalk of retired element IRIs (<code>{protocol}_crosswalk.trig</code>),
+     reviewed overrides (<code>{protocol}_overrides.trig</code>) and printed notes (<code>{protocol}_notes.trig</code>:
+     abbreviation entries, footnote marks to their notes). Terms (<code>ct:</code>):
      <a href="https://kerfors.github.io/doc-transcript/id/terms/">doc-transcript terms</a>.
      Where a protocol has published aspect graphs from doc-transcript (<code>aspects/rdf/{protocol}_{aspect}.trig</code>,
      e.g. the Activity details, named graph <code>{file}/activity-details-v1</code>), they are loaded too; they link
@@ -141,7 +142,7 @@ const texts = await Promise.all(register.map(async (r) => {
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   return res.text();
 }));
-// doc-transcript graphs (structure, context, crosswalk, overrides), published beside the facts where they exist
+// doc-transcript graphs (structure, context, crosswalk, overrides, notes), published beside the facts where they exist
 // (404: not published)
 const DT_GRAPHS = __DOC_TRANSCRIPT_GRAPHS_JSON__;
 const structures = (await Promise.all(register.flatMap((r) => DT_GRAPHS.map(async (g) => {
