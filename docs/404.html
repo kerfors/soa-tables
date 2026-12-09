@@ -270,10 +270,13 @@ let from = `${row.protocol_key}_facts.trig` + (dtRes.ok ? ` and ${row.protocol_k
 if (dtRes.ok) ctx = ctx.replace("</ul>", `  <li>Document transcript (structure):
     <a href="${dtUrl}">${esc(row.protocol_key)}_structure.trig</a></li>
 </ul>`);
-// doc-transcript Activity details {M}/activity-details-v1 and the cumulative element IRI crosswalk, where published
+// doc-transcript Activity details {M}/activity-details-v1, the cumulative element IRI crosswalk, the printed context
+// links and the reviewed overrides, where published
 for (const [url, what] of [
   [`${protoDir}aspects/rdf/${row.protocol_key}_activity_details.trig`, "Activity details"],
-  [`${protoDir}doc-transcript/rdf/${row.protocol_key}_crosswalk.trig`, "Retired element IRIs (crosswalk)"]]) {
+  [`${protoDir}doc-transcript/rdf/${row.protocol_key}_crosswalk.trig`, "Retired element IRIs (crosswalk)"],
+  [`${protoDir}doc-transcript/rdf/${row.protocol_key}_context.trig`, "Printed context links"],
+  [`${protoDir}doc-transcript/rdf/${row.protocol_key}_overrides.trig`, "Reviewed overrides"]]) {
   const res = await fetch(url);
   if (res.status === 404) continue;
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
