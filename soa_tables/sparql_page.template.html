@@ -42,7 +42,10 @@
      <a href="https://kerfors.github.io/doc-transcript/id/terms/">doc-transcript terms</a>.
      Where a protocol has published aspect graphs from doc-transcript (<code>aspects/rdf/{protocol}_{aspect}.trig</code>,
      e.g. the Activity details, named graph <code>{file}/activity-details-v1</code>), they are loaded too; they link
-     to the soa-tables unified activities with <code>ct:activity</code>.</p>
+     to the soa-tables unified activities with <code>ct:activity</code>.
+     A query with a <code>VALUES ?key { "&hellip;" }</code> line (the Study list) runs on that study's graphs only, in a
+     second, small store made when the study is first queried, so it answers at once; a query without one runs over
+     all studies.</p>
 
   <div id="status">Loading&hellip;</div>
 
@@ -76,6 +79,7 @@ const PREFIXES = [
   ["id:", "https://kerfors.github.io/soa-tables/id/"],
 ];
 const STUDY_LINE = /VALUES \?key \{ "[^"]*" \}/;
+const STUDY_LINES = new RegExp(STUDY_LINE.source, "g");  // the Study list sets every study line of a query
 const $ = (id) => document.getElementById(id);
 addEventListener("unhandledrejection", (e) => { $("status").textContent += "\nFailed: " + e.reason; });
 const status = (s) => { $("status").textContent += "\n" + s; };
@@ -103,15 +107,15 @@ function showQuery() {
   $("qtitle").textContent = q.title;
   const own = q.text.match(STUDY_LINE);
   if (own && !studyPicked) $("study").value = own[0].replace(/.*"(.*)".*/, "$1");
-  $("q").value = STUDY_LINE.test(q.text) ? q.text.replace(STUDY_LINE, `VALUES ?key { "${$("study").value}" }`) : q.text;
+  $("q").value = STUDY_LINE.test(q.text) ? q.text.replace(STUDY_LINES, `VALUES ?key { "${$("study").value}" }`) : q.text;
   $("study").disabled = !STUDY_LINE.test(q.text);
   $("studynote").textContent = $("study").disabled ? "This example runs over all studies." : "";
 }
 
-function render(rows, ms) {
+function render(rows, ms, scope) {
   if (!Array.isArray(rows)) { $("out").innerHTML = `<p>${esc(String(rows))}</p>`; return; }
   const head = []; rows.forEach((r) => r.forEach((_, k) => { if (!head.includes(k)) head.push(k); }));
-  let h = `<p>${rows.length} rows, ${ms.toFixed(0)} ms</p>`;
+  let h = `<p>${rows.length} rows, ${ms.toFixed(0)} ms, ${esc(scope)}</p>`;
   if (rows.length) {
     h += `<table><tr>${head.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
     for (const r of rows.slice(0, 1000)) {
@@ -136,11 +140,13 @@ for (const r of register) $("study").add(new Option(`${r.protocol_key} (${r.coll
 showQuery();
 
 const store = new ox.Store();
+const perStudy = {};  // protocol_key -> its TriG texts, for the one-study store (studyStore)
+const keep = (key, text) => { (perStudy[key] ??= []).push(text); return text; };
 const texts = await Promise.all(register.map(async (r) => {
   const path = `collections/${r.collection}/protocols/${r.protocol_key}/soa-tables/rdf/${r.protocol_key}_facts.trig`;
   const res = await fetch(path);
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-  return res.text();
+  return keep(r.protocol_key, await res.text());
 }));
 // doc-transcript graphs (structure, context, crosswalk, overrides, notes), published beside the facts where they exist
 // (404: not published)
@@ -150,7 +156,7 @@ const structures = (await Promise.all(register.flatMap((r) => DT_GRAPHS.map(asyn
   const res = await fetch(path);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-  return res.text();
+  return keep(r.protocol_key, await res.text());
 })))).filter((s) => s !== null);
 // aspect graphs (doc-transcript), published under aspects/rdf/ where they exist (404: not published)
 const ASPECTS = __ASPECTS_JSON__;
@@ -159,7 +165,7 @@ const aspects = (await Promise.all(register.flatMap((r) => ASPECTS.map(async (a)
   const res = await fetch(path);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-  return res.text();
+  return keep(r.protocol_key, await res.text());
 })))).filter((s) => s !== null);
 const t1 = performance.now();
 for (const s of texts) store.load(s, { format: "application/trig" });
@@ -173,15 +179,34 @@ $("status").textContent = `Loaded ${register.length} protocols, ${structures.len
   `(${mb.toFixed(1)} MB TriG), ${store.size.toLocaleString("en")} quads. ` +
   `Fetch ${((t1 - t0) / 1000).toFixed(1)} s, parse and load ${((t2 - t1) / 1000).toFixed(1)} s.`;
 
+// A query with a study line runs on that study's graphs only: with all studies in one store the engine can walk
+// every study before the study line narrows it (minutes in the browser); a small store answers at once.
+const studyStores = new Map();
+function studyStore(key) {
+  if (!studyStores.has(key)) {
+    const s = new ox.Store();
+    for (const t of perStudy[key]) s.load(t, { format: "application/trig" });
+    s.load(VOCABULARY, { format: "text/turtle", to_graph_name: ox.namedNode("__VOCABULARY_GRAPH__") });
+    studyStores.set(key, s);
+  }
+  return studyStores.get(key);
+}
+
 function run() {
+  const text = $("q").value;
+  const keys = [...new Set((text.match(STUDY_LINES) || []).map((m) => m.replace(/.*"(.*)".*/, "$1")))];
+  const one = keys.length === 1 && keys[0] in perStudy;
   const s = performance.now();
-  try { const r = store.query($("q").value); render(r, performance.now() - s); }
+  try {
+    const r = (one ? studyStore(keys[0]) : store).query(text);
+    render(r, performance.now() - s, one ? `on ${keys[0]}'s graphs` : "on all studies");
+  }
   catch (e) { $("out").innerHTML = `<p>Error: ${esc(String(e))}</p>`; }
 }
 $("qsel").onchange = showQuery;
 $("study").onchange = () => {
   studyPicked = true;
-  if (STUDY_LINE.test($("q").value)) $("q").value = $("q").value.replace(STUDY_LINE, `VALUES ?key { "${$("study").value}" }`);
+  if (STUDY_LINE.test($("q").value)) $("q").value = $("q").value.replace(STUDY_LINES, `VALUES ?key { "${$("study").value}" }`);
 };
 $("run").disabled = false;
 $("run").onclick = run;
