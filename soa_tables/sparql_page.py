@@ -27,7 +27,7 @@ DOC_TRANSCRIPT_QUERIES_DIR = config.DOC_TRANSCRIPT_ROOT / "queries"
 TEMPLATE = config.PKG_DIR / "sparql_page.template.html"
 VOCABULARY = config.REPO_ROOT / "schemas" / "rdf" / "soa-tables-facts.shacl.ttl"
 VOCABULARY_GRAPH = "urn:vocabulary"
-ASPECTS = ["activity_details"]
+ASPECTS = ["activity_details", "activity_tests"]
 # doc-transcript graphs beside the structure graph: printed context links, IRI crosswalk, reviewed overrides,
 # printed notes (abbreviation entries, footnote references)
 DOC_TRANSCRIPT_GRAPHS = ["structure", "context", "crosswalk", "overrides", "notes"]
