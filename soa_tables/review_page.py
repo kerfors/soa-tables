@@ -32,6 +32,7 @@ page fraction so the overlay maps onto the page region only.
 import html as html_lib
 import json
 import re
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -71,6 +72,11 @@ def _column_map(g, words, props: dict, grid: dict) -> tuple[dict, list, str]:
     column], method) where method is 'header' when read from the page or
     'position' when no header row could be read and the page has exactly the
     table's column count (the only case where positional identity is safe).
+    A header cell reads a column only when its value is printed once in that
+    property row, and a header band whose read positions are not strictly
+    increasing left to right is not used. When no header band is left and one
+    was set aside for either reason, method is 'ambiguous' and the page's marks
+    are not compared (B23 29b).
     """
     header_bands, col_map, method = {}, [None] * len(g.columns), "position"
     if not g.columns:
@@ -80,15 +86,29 @@ def _column_map(g, words, props: dict, grid: dict) -> tuple[dict, list, str]:
         label = normalise(cell_text(g, words, i, 0))
         if label in by_label:
             header_bands[i] = by_label[label]
+    rejected = False
     for band_i, prop_row in header_bands.items():
         values = {normalise(v): cp for cp, v in grid.get(prop_row, {}).items() if normalise(v)}
         if not values:
             continue
+        # A value the property row prints more than once ('D1', 'SOI') names no single column.
+        counts = Counter(normalise(v) for v in grid.get(prop_row, {}).values() if normalise(v))
         mapped = [None]
         for c in range(1, len(g.columns)):
-            mapped.append(values.get(normalise(cell_text(g, words, band_i, c))))
-        if sum(1 for m in mapped if m is not None) > sum(1 for m in col_map if m is not None):
+            text = normalise(cell_text(g, words, band_i, c))
+            if counts.get(text, 0) > 1:
+                rejected = True
+                mapped.append(None)
+            else:
+                mapped.append(values.get(text))
+        read = [m for m in mapped if m is not None]
+        if any(b <= a for a, b in zip(read, read[1:])):
+            rejected = True
+            continue
+        if len(read) > sum(1 for m in col_map if m is not None):
             col_map, method = mapped, "header"
+    if method == "position" and rejected:
+        return header_bands, [None] * len(g.columns), "ambiguous"
     if method == "position":
         ncols = len({cp for row in grid.values() for cp in row} | {1})
         if len(g.columns) == ncols:
@@ -259,16 +279,21 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                                else "blank" if not text.strip() and not any(page_x) else "unmatched")}
             if not is_header:
                 page_mark_total += sum(page_x)
-            if row is not None and col_method != "none":
+            if row is not None and col_method in ("header", "position"):
                 # Compare only the columns this page carries and the mapping could read.
                 on_page = {col_map[c]: v for c, v in zip(range(1, len(g.columns)), page_marks)
                            if col_map[c] is not None}
                 page_cols = {cp for cp, v in on_page.items() if v}
                 ext_cols = {cp for cp in marks.get(row, set()) if cp in on_page}
                 # A span agrees when the page prints its mark anywhere under it.
+                # A span with a column the mapping could not read is not compared: its
+                # one printed mark may sit in that column (B23 29b).
                 agreed = set()
                 for a, b in spans.get(row, ()):
                     under = {cp for cp in on_page if a <= cp <= b}
+                    if len(under) < b - a + 1:
+                        agreed |= under
+                        continue
                     if under & page_cols and under & ext_cols:
                         agreed |= under
                 unseen = {cp for cp in ext_cols - page_cols if (row, cp) in read_from_image}
@@ -330,7 +355,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
             "unreadable_pages": [{"doc_page": p["doc_page"], "reason": p["unreadable"]}
                                  for p in pages if p["unreadable"]],
             "rows_checked": any(not p["unreadable"] for p in pages),
-            "marks_checked": any(p["col_method"] != "none" and not p["unreadable"] for p in pages),
+            "marks_checked": any(p["col_method"] in ("header", "position") and not p["unreadable"] for p in pages),
         },
     }
 
@@ -893,7 +918,7 @@ function buildChecks(){
  h+=`<h3 style="font-size:13px;margin:12px 0 4px">Mark check (${nb} row${nb!==1?'s':''})</h3><p class="small">Every mark printed in the page's text layer — an X, a code, a time, a dash — binned into the detected row band and column, compared with the extracted marks. A value printed once across merged columns is compared once over its span; words of the row's annotations are not marks. A difference is either an extraction error or a band drawn at the wrong rule — look at the page before deciding.</p>`;
  Object.entries(badByRow).forEach(([r,ds])=>{ h+=`<div><a href="#" data-row="${r}">${esc(rowLabel(+r))}</a>: ${ds.length} cells — ${ds.filter(d=>d.on_page).length} on page only, ${ds.filter(d=>d.extracted).length} extracted only</div>`; });
  if(!nb) h+='<p class="small">No differences.</p>';
- h+=`<p class="small" style="margin-top:12px">${c.marks} extracted marks in this table${c.marks_not_in_text?`; ${c.marks_not_in_text} of them were read from the rendered page (pixels or by eye) where the text layer shows nothing, and are not checked`:''}. Column identity per page: ${t.pages.map(p=>`p.${p.doc_page} ${p.col_method==='header'?'read from the header row':p.col_method==='position'?'by position':'<b>could not be read — marks unchecked</b>'}`).join('; ')}.</p>`;
+ h+=`<p class="small" style="margin-top:12px">${c.marks} extracted marks in this table${c.marks_not_in_text?`; ${c.marks_not_in_text} of them were read from the rendered page (pixels or by eye) where the text layer shows nothing, and are not checked`:''}. Column identity per page: ${t.pages.map(p=>`p.${p.doc_page} ${p.col_method==='header'?'read from the header row':p.col_method==='position'?'by position':p.col_method==='ambiguous'?'<b>header row read is ambiguous (a column read twice or out of order) — marks unchecked</b>':'<b>could not be read — marks unchecked</b>'}`).join('; ')}.</p>`;
  el.innerHTML=h;
  el.querySelectorAll('a[data-row]').forEach(a=>a.onclick=e=>{e.preventDefault(); S.noteRows=[];S.altRows=[];S.foldRows=[]; clearHighlights(); selectRow(+a.dataset.row,false); const tr=document.querySelector(`#soa tr[data-row="${a.dataset.row}"]`); if(tr) scrollRowIntoView(tr);});
 }

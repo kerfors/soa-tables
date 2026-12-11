@@ -65,6 +65,50 @@ def test_column_map_is_read_from_the_header_row_on_a_tiled_table():
     assert 1 in first[0].values()                   # the visit-number band was found
 
 
+def _one_band_page(label: str, cells: list[str]):
+    """A synthetic page: one row band, a label column and one column per cell text."""
+    from soa_tables.page_grid import PageGrid, Word
+    columns = [(10.0 * c, 10.0 * c + 10) for c in range(len(cells) + 1)]
+    g = PageGrid(page=1, dpi=72, width_pt=columns[-1][1], height_pt=10.0, columns=columns, rows=[(0.0, 10.0)])
+    words = [Word(x0 + 1, 1.0, x1 - 1, 9.0, text) for (x0, x1), text in zip(columns, [label] + cells) if text]
+    return g, words
+
+
+def test_column_map_reads_no_column_from_a_value_the_header_row_repeats():
+    g, words = _one_band_page("Day", ["D1", "D1", "D8"])
+    props = {1: {"property_name": "Day"}}
+    bands, col_map, method = _column_map(g, words, props, {1: {2: "D1", 3: "D1", 4: "D8"}})
+    assert method == "header" and col_map == [None, None, None, 4]
+    assert bands == {0: 1}
+
+
+def test_column_map_out_of_order_or_only_repeated_values_is_ambiguous():
+    props = {1: {"property_name": "Visit"}}
+    g, words = _one_band_page("Visit", ["V3", "V2", "V1"])
+    assert _column_map(g, words, props, {1: {2: "V1", 3: "V2", 4: "V3"}})[1:] == ([None] * 4, "ambiguous")
+    g, words = _one_band_page("Visit", ["V1", "V1", "V1"])
+    assert _column_map(g, words, props, {1: {2: "V1", 3: "V1", 4: "V1"}})[1:] == ([None] * 4, "ambiguous")
+
+
+needs_nct03637764 = pytest.mark.skipif(
+    not (shutil.which("pdftoppm") and "usdm_data" in config.COLLECTIONS
+         and config.find_soa_pdf("NCT03637764", "usdm_data")),
+    reason="needs poppler and the NCT03637764 SoA PDF")
+
+
+@needs_nct03637764
+def test_mark_check_on_a_header_row_that_repeats_its_values():
+    """B23 29b. Table 2 document p.22: the page grid has more columns than the extraction and
+    the header rows repeat their values, so only unique values place a column. Spans with a
+    column the mapping could not read are not compared; no difference is left."""
+    model = build_review_model("NCT03637764", "usdm_data")
+    t2 = [t for t in model["tables"] if t["number"] == 2][0]
+    page = [p for p in t2["pages"] if p["doc_page"] == 22][0]
+    read = [c for c in page["col_map"] if c is not None]
+    assert page["col_method"] == "header" and read == sorted(set(read)) and read
+    assert t2["checks"]["mark_disagreements"] == []
+
+
 def test_unreadable_pages_carry_the_audit_reason_first_reason_wins():
     from soa_tables.review_page import _unreadable_pages
     audit = {"pages_with_rotated_text": [1, 2], "pages_without_text_layer": [2, 3],
