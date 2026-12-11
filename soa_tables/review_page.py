@@ -288,18 +288,18 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                 # A span agrees when the page prints its mark anywhere under it.
                 # A span with a column the mapping could not read is not compared: its
                 # one printed mark may sit in that column (B23 29b).
-                agreed = set()
+                agreed, uncompared = set(), set()
                 for a, b in spans.get(row, ()):
                     under = {cp for cp in on_page if a <= cp <= b}
                     if len(under) < b - a + 1:
-                        agreed |= under
+                        uncompared |= under
                         continue
                     if under & page_cols and under & ext_cols:
                         agreed |= under
                 unseen = {cp for cp in ext_cols - page_cols if (row, cp) in read_from_image}
                 set_aside += len(unseen - agreed)
                 agreed |= unseen
-                diff = sorted((ext_cols ^ page_cols) - agreed)
+                diff = sorted((ext_cols ^ page_cols) - agreed - uncompared)
                 band["mark_diff"] = [c for c in range(1, len(g.columns)) if col_map[c] in diff]
                 for cp in diff:
                     disagreements.append({"page": pdf_page, "row": row, "col": cp,

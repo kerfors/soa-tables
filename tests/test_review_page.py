@@ -109,6 +109,22 @@ def test_mark_check_on_a_header_row_that_repeats_its_values():
     assert t2["checks"]["mark_disagreements"] == []
 
 
+needs_nct04573309 = pytest.mark.skipif(
+    not (shutil.which("pdftoppm") and "usdm_data" in config.COLLECTIONS
+         and config.find_soa_pdf("NCT04573309", "usdm_data")),
+    reason="needs poppler and the NCT04573309 SoA PDF")
+
+
+@needs_nct04573309
+def test_marks_read_from_the_image_in_an_uncompared_span_are_set_aside_not_agreed():
+    """Table 1 draws arrows as graphics over spans the column map reads only in part. Those
+    marks are counted as set aside (not checked), not taken as agreeing with the page."""
+    model = build_review_model("NCT04573309", "usdm_data")
+    t1 = [t for t in model["tables"] if t["number"] == 1][0]
+    assert t1["checks"]["marks_not_in_text"] == 31
+    assert t1["checks"]["mark_disagreements"] == []
+
+
 def test_unreadable_pages_carry_the_audit_reason_first_reason_wins():
     from soa_tables.review_page import _unreadable_pages
     audit = {"pages_with_rotated_text": [1, 2], "pages_without_text_layer": [2, 3],
