@@ -32,6 +32,7 @@ page fraction so the overlay maps onto the page region only.
 import html as html_lib
 import json
 import re
+import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,7 +43,7 @@ from .base import PipelineStepBase
 from .corrections import raw_to_corrections_path, review_status
 from .nav import nav_block
 from .page_grid import (cell_text, drop_superscripts, join_words, page_grid, page_words,
-                        words_in)
+                        words_in, Word)
 from .row_audit import audit_protocol, best_matches, keyed, normalise
 
 
@@ -58,6 +59,41 @@ def _load(path: Path) -> dict:
 def _markers(value) -> list[str]:
     """annotation_markers is a comma-separated string in the extraction schema."""
     return [m.strip() for m in (value or "").split(",") if m.strip()]
+
+
+# Symbol-font arrows the text layer gives as private-use characters (beside config.SYMBOL_FONT).
+_ARROW_GLYPHS = str.maketrans({"\uf0ae": "→", "\uf0df": "←", "\uf0e0": "→"})
+
+
+def _value_key(text: str) -> str:
+    """A cell value as the value check compares it (B23 29c): Unicode compatibility forms and
+    Symbol-font glyphs folded, dash variants read as '-', whitespace and line breaks removed.
+    Case is kept."""
+    text = unicodedata.normalize("NFKC", text.translate(config.SYMBOL_FONT).translate(_ARROW_GLYPHS))
+    return re.sub(r"\s+", "", re.sub(r"[\u2010-\u2015\u2212]", "-", text))
+
+
+def _page_value(in_cell: list, markers: list[str], note: set[str], value: str) -> str:
+    """The value a cell prints, for the value check (B23 29c): the cell's words (superscripts
+    already dropped) without the cell's own note markers, also where one is glued to the value
+    ('X*', 'X*,#'), and without words of the row's annotations that the extracted value does
+    not hold."""
+    glued = (re.compile(r"^(.*?)((?:,?(?:%s))+)$" % "|".join(re.escape(m) for m in sorted(markers, key=len, reverse=True)))
+             if markers else None)
+    in_value = set(re.findall(r"\w+", value.lower()))
+    kept = []
+    for w in in_cell:
+        text = w.text
+        m = glued.match(text) if glued else None
+        if m and not m.group(1):
+            continue
+        if m:
+            text = m.group(1)
+        tokens = set(re.findall(r"\w+", text.lower()))
+        if tokens and tokens <= note and not tokens <= in_value:
+            continue
+        kept.append(Word(w.x0, w.y0, w.x1, w.y1, text))
+    return join_words(kept)
 
 
 def _column_map(g, words, props: dict, grid: dict) -> tuple[dict, list, str]:
@@ -148,9 +184,14 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
     # cannot see the mark, so it is set aside and counted rather than reported as a difference.
     read_from_image: set[tuple[int, int]] = set()
     set_aside = 0
+    # Every extracted value and the cell's own note markers, for the value check (B23 29c).
+    values: dict[tuple[int, int], str] = {}
+    own_markers: dict[tuple[int, int], list] = {}
     for c in extraction["activity_schedule"]:
         marks.setdefault(c["row_position"], set()).add(c["column_position"])
         value = (c.get("cell_value") or "").strip()
+        values[(c["row_position"], c["column_position"])] = value
+        own_markers[(c["row_position"], c["column_position"])] = _markers(c.get("annotation_markers"))
         if value not in ("X", "x"):
             cell_values.setdefault(c["row_position"], {})[c["column_position"]] = value
         if c.get("method") in ("raster_pixel_detection", "visual_read"):
@@ -215,6 +256,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
     offset = audit_table.get("doc_page_offset")
     has_source_page = any("source_page" in a for a in activities.values())
     pages, matched, disagreements, page_mark_total = [], {}, [], 0
+    value_notes, values_compared = [], 0
     for pdf_page in sorted(set(audit_table["pages"]) | set(extra_pages)):
         g = page_grid(pdf, pdf_page)
         words = page_words(pdf, pdf_page)
@@ -262,10 +304,11 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
             # ('P02'), a time ('24 h'), a dash, an arrow glyph. Superscripts are dropped first.
             # Words that belong to the row's annotation text are not marks; a cell holding an X
             # counts even where the superscript filter dropped a small X.
-            page_marks, page_x = [], []
+            page_marks, page_x, page_words_by_col = [], [], []
             for c in range(1, len(g.columns)):
                 cx0, cx1 = g.columns[c]
                 in_cell = words_in(labels, cx0, y0, cx1, y1)
+                page_words_by_col.append(in_cell)
                 cell = join_words(in_cell)
                 tokens = {t for w in in_cell for t in re.findall(r"\w+", w.text.lower())}
                 note_only = bool(tokens) and tokens <= note_words.get(row, set())
@@ -289,6 +332,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                 # A span with a column the mapping could not read is not compared: its
                 # one printed mark may sit in that column (B23 29b).
                 agreed, uncompared = set(), set()
+                value_groups = []
                 for a, b in spans.get(row, ()):
                     under = {cp for cp in on_page if a <= cp <= b}
                     if len(under) < b - a + 1:
@@ -296,11 +340,27 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                         continue
                     if under & page_cols and under & ext_cols:
                         agreed |= under
+                        value_groups.append(sorted(under))
                 unseen = {cp for cp in ext_cols - page_cols if (row, cp) in read_from_image}
                 set_aside += len(unseen - agreed)
                 agreed |= unseen
                 diff = sorted((ext_cols ^ page_cols) - agreed - uncompared)
                 band["mark_diff"] = [c for c in range(1, len(g.columns)) if col_map[c] in diff]
+                # Value check (B23 29c): a mark both sides have is compared by value, a span once
+                # over all page text under it. A difference is a note, not a mark difference.
+                in_groups = {cp for grp in value_groups for cp in grp}
+                value_groups += [[cp] for cp in sorted((ext_cols & page_cols) - uncompared - in_groups)]
+                words_by_cp = {col_map[c]: page_words_by_col[c - 1] for c in range(1, len(g.columns))
+                               if col_map[c] is not None}
+                for grp in value_groups:
+                    first = min(cp for cp in grp if cp in ext_cols)
+                    value = values[(row, first)]
+                    printed = _page_value([w for cp in grp for w in words_by_cp[cp]],
+                                          own_markers[(row, first)], note_words.get(row, set()), value)
+                    values_compared += 1
+                    if _value_key(printed) != _value_key(value):
+                        value_notes.append({"page": pdf_page, "doc_page": doc_page, "row": row, "cols": grp,
+                                            "extracted": value, "on_page": printed})
                 for cp in diff:
                     disagreements.append({"page": pdf_page, "row": row, "col": cp,
                                           "extracted": cp in ext_cols, "on_page": cp in page_cols})
@@ -348,6 +408,8 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
             "mark_disagreements": disagreements,
             "marks": len(extraction["activity_schedule"]),
             "marks_not_in_text": set_aside,
+            "value_notes": value_notes,
+            "values_compared": values_compared,
             "page_marks": page_mark_total,
             # What the checks above could actually see. A table whose every
             # page is unreadable has 0 missed rows and 0 mark differences
@@ -918,6 +980,9 @@ function buildChecks(){
  h+=`<h3 style="font-size:13px;margin:12px 0 4px">Mark check (${nb} row${nb!==1?'s':''})</h3><p class="small">Every mark printed in the page's text layer — an X, a code, a time, a dash — binned into the detected row band and column, compared with the extracted marks. A value printed once across merged columns is compared once over its span; words of the row's annotations are not marks. A difference is either an extraction error or a band drawn at the wrong rule — look at the page before deciding.</p>`;
  Object.entries(badByRow).forEach(([r,ds])=>{ h+=`<div><a href="#" data-row="${r}">${esc(rowLabel(+r))}</a>: ${ds.length} cells — ${ds.filter(d=>d.on_page).length} on page only, ${ds.filter(d=>d.extracted).length} extracted only</div>`; });
  if(!nb) h+='<p class="small">No differences.</p>';
+ h+=`<h3 style="font-size:13px;margin:12px 0 4px">Value check (${c.value_notes.length} note${c.value_notes.length!==1?'s':''})</h3><p class="small">For the ${c.values_compared} marks the page and the extraction both have (a merged-cell span once), the printed value is compared with the extracted value — spaces, line breaks, dash kinds and font forms ignored, the cell's own note markers and words of the row's annotations left out. A difference is a note, not counted as a mark difference: it may be an extraction error or a reading artefact (text over merged cells, overlapping text) — look at the page.</p>`;
+ c.value_notes.forEach(n=>{ h+=`<div class="small"><a href="#" data-row="${n.row}">${esc(rowLabel(n.row))}</a> p.${n.doc_page}, col ${n.cols.length>1?n.cols[0]+'–'+n.cols[n.cols.length-1]:n.cols[0]}: page reads <code>${esc(n.on_page)||'(nothing)'}</code>, extracted <code>${esc(n.extracted)}</code></div>`; });
+ if(!c.value_notes.length) h+='<p class="small">No notes.</p>';
  h+=`<p class="small" style="margin-top:12px">${c.marks} extracted marks in this table${c.marks_not_in_text?`; ${c.marks_not_in_text} of them were read from the rendered page (pixels or by eye) where the text layer shows nothing, and are not checked`:''}. Column identity per page: ${t.pages.map(p=>`p.${p.doc_page} ${p.col_method==='header'?'read from the header row':p.col_method==='position'?'by position':p.col_method==='ambiguous'?'<b>header row read is ambiguous (a column read twice or out of order) — marks unchecked</b>':'<b>could not be read — marks unchecked</b>'}`).join('; ')}.</p>`;
  el.innerHTML=h;
  el.querySelectorAll('a[data-row]').forEach(a=>a.onclick=e=>{e.preventDefault(); S.noteRows=[];S.altRows=[];S.foldRows=[]; clearHighlights(); selectRow(+a.dataset.row,false); const tr=document.querySelector(`#soa tr[data-row="${a.dataset.row}"]`); if(tr) scrollRowIntoView(tr);});

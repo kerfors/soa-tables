@@ -125,6 +125,37 @@ def test_marks_read_from_the_image_in_an_uncompared_span_are_set_aside_not_agree
     assert t1["checks"]["mark_disagreements"] == []
 
 
+def test_value_key_ignores_spacing_dash_kind_and_font_forms_not_case():
+    from soa_tables.review_page import _value_key
+    assert _value_key("40 mg") == _value_key("40\nmg") == "40mg"
+    assert _value_key("D \u20135") == _value_key("D -5")
+    assert _value_key("A,B (-2\uf0ae+3)") == _value_key("A,B (-2→+3)")
+    assert _value_key("P02") != _value_key("P03")
+    assert _value_key("x") != _value_key("X")
+
+
+def test_page_value_drops_the_cells_own_markers_and_the_rows_annotation_words():
+    from soa_tables.page_grid import Word
+    from soa_tables.review_page import _page_value
+    w = lambda x0, text: Word(x0, 1.0, x0 + 5, 9.0, text)
+    assert _page_value([w(1, "X*,#")], ["*", "#"], set(), "X") == "X"
+    assert _page_value([w(1, "P04"), w(7, "d,g")], ["d", "g"], set(), "P04") == "P04"
+    assert _page_value([w(1, "X"), w(7, "seated")], [], {"seated"}, "X") == "X"
+    assert _page_value([w(1, "X"), w(10, "seated")], [], {"seated"}, "X seated") == "X seated"
+    assert _page_value([w(1, "X*")], [], set(), "X") == "X*"   # a marker the cell does not carry stays
+
+
+@needs_nct03637764
+def test_value_check_compares_codes_outside_the_mark_difference_count():
+    """B23 29c. Table 2 document p.22 prints codes ('P02', 'P04') in marked cells; each mark both
+    sides have is compared by value, and a value note never adds a mark difference."""
+    model = build_review_model("NCT03637764", "usdm_data")
+    t2 = [t for t in model["tables"] if t["number"] == 2][0]
+    assert t2["checks"]["values_compared"] > 0
+    assert [n for n in t2["checks"]["value_notes"] if n["doc_page"] == 22] == []
+    assert t2["checks"]["mark_disagreements"] == []
+
+
 def test_unreadable_pages_carry_the_audit_reason_first_reason_wins():
     from soa_tables.review_page import _unreadable_pages
     audit = {"pages_with_rotated_text": [1, 2], "pages_without_text_layer": [2, 3],
