@@ -156,6 +156,23 @@ def test_value_check_compares_codes_outside_the_mark_difference_count():
     assert t2["checks"]["mark_disagreements"] == []
 
 
+@needs_nct03637764
+def test_marker_carriers_list_every_element_that_carries_a_note_marker():
+    """B23 7a. The 'take the alternative' draft for a note-scope call drafts an entry for every
+    element that carries the note's marker; the model lists them with their markers as stored."""
+    model = build_review_model("NCT03637764", "usdm_data")
+    t2 = [t for t in model["tables"] if t["number"] == 2][0]
+    ext = json.loads([f for f in config.find_extraction_files("NCT03637764", "usdm_data")
+                      if "_Table_02_" in f.name][0].read_text())
+    expected = sorted((target, e["row_position"], e.get("column_position") if target in ("activity_schedule", "schedule_grid") else None)
+                      for target in ("activities", "activity_schedule", "schedule_properties", "schedule_grid")
+                      for e in ext[target] if "j" in _markers(e.get("annotation_markers")))
+    got = sorted((c["target"], c["match"]["row_position"], c["match"].get("column_position"))
+                 for c in t2["marker_carriers"]["j"])
+    assert got == expected and {c["target"] for c in t2["marker_carriers"]["j"]} >= {"activities", "activity_schedule"}
+    assert all("j" in c["markers"] for c in t2["marker_carriers"]["j"])
+
+
 def test_unreadable_pages_carry_the_audit_reason_first_reason_wins():
     from soa_tables.review_page import _unreadable_pages
     audit = {"pages_with_rotated_text": [1, 2], "pages_without_text_layer": [2, 3],

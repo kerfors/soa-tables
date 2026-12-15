@@ -210,6 +210,19 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
         if ms:
             grid_markers.setdefault(g["row_position"], {})[g["column_position"]] = ms
 
+    # Every element that carries each note marker, with its markers as stored: taking the
+    # alternative on a note-scope call drafts an entry for each (B23 7a).
+    marker_carriers: dict[str, list] = {}
+    for target, keys in (("activities", ("row_position",)),
+                         ("activity_schedule", ("row_position", "column_position")),
+                         ("schedule_properties", ("row_position",)),
+                         ("schedule_grid", ("row_position", "column_position"))):
+        for e in extraction[target]:
+            ms = _markers(e.get("annotation_markers"))
+            for m in ms:
+                marker_carriers.setdefault(m, []).append(
+                    {"target": target, "match": {k: e[k] for k in keys}, "markers": ms})
+
     # Table-pane columns: every header-grid column and every column carrying a mark. Built from
     # the visit / week rows alone, a column present only in another header row was dropped (item 23c).
     data_cols = sorted({c for vals in grid.values() for c in vals} | {c for cols in marks.values() for c in cols})
@@ -237,7 +250,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
         annotations.append({"marker": an["annotation_marker"], "type": an["annotation_type"],
                             "text": display_text(an), "review_note": an.get("review_note"),
                             "rows": rows, "prop_rows": prop_rows,
-                            "other": other})
+                            "other": other, "marker_locations": an["marker_locations"]})
 
     # A pointer printed down every activity row of a column (prompt §5 'A pointer down whole
     # columns'): a source_note bound to a header cell of a column that holds no mark. The page
@@ -398,6 +411,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                         "name_composed": a["activity_name_source"].get("cell_text") != a["activity_name"]}
                        for rp, a in sorted(activities.items())],
         "annotations": annotations,
+        "marker_carriers": marker_carriers,
         "pages": pages,
         "review_items": extraction.get("review_items", []),
         "applied": applied,
@@ -915,6 +929,26 @@ function renderDraft(){
  t.review_items.forEach(d=>{
   const ch=S.choice[d.id]; if(!ch) return; n+=1; const id='corr-'+String(n).padStart(3,'0');
   if(ch==='keep') entries.push({id, target:'annotations', op:'confirm', review_item:d.id, reason:'<why the call stands>', source_ref:{page:d.location.page}, by, at:now});
+  else if(d.location.annotation_marker){
+   // A note-scope call (B23 7a): taking the alternative rebinds the note, which takes the note's
+   // marker_locations and the annotation_markers of every element leaving or joining it. The draft
+   // lists them all: marker_locations as they stand (edit them), one entry per element that carries
+   // a marker of the call (markers taken off), and one per row the call names that lacks one
+   // (markers added). Delete the entries that do not change.
+   const named=d.location.row_positions||(d.location.row_position?[d.location.row_position]:[]);
+   const mks=d.location.annotation_marker.split(',').map(x=>x.trim()).filter(Boolean);
+   let first=true; const nextId=()=>{ if(first){ first=false; return id; } n+=1; return 'corr-'+String(n).padStart(3,'0'); };
+   mks.forEach(mk=>{ const a=t.annotations.find(x=>x.marker===mk);
+    if(a) entries.push({id:nextId(), target:'annotations', op:'set', match:{annotation_marker:mk}, set:{marker_locations:a.marker_locations}, review_item:d.id, reason:`<why the alternative is right; edit marker_locations to the binding note ${mk} should have>`, source_ref:{page:d.location.page}, by, at:now}); });
+   // One entry per element, so that two markers of the call on one cell do not overwrite each other.
+   const carriers=new Map();
+   mks.forEach(mk=>(t.marker_carriers[mk]||[]).forEach(c=>{ const k=c.target+JSON.stringify(c.match); if(!carriers.has(k)) carriers.set(k,c); }));
+   carriers.forEach(c=>{ const off=c.markers.filter(x=>mks.includes(x));
+    entries.push({id:nextId(), target:c.target, op:'set', match:c.match, set:{annotation_markers:c.markers.filter(x=>!mks.includes(x)).join(', ')}, review_item:d.id, reason:`<leaves note ${off.join(', ')}; delete this entry, or put back the markers that stay>`, source_ref:Object.assign({page:d.location.page}, c.match), by, at:now}); });
+   named.forEach(r=>{ const row=t.activities.find(x=>x.row===r); if(!row) return;
+    const add=mks.filter(mk=>!row.markers.includes(mk)); if(!add.length) return;
+    entries.push({id:nextId(), target:'activities', op:'set', match:{row_position:r}, set:{annotation_markers:row.markers.concat(add).join(', ')}, review_item:d.id, reason:`<joins note ${add.join(', ')}; delete this entry if it does not>`, source_ref:{page:d.location.page, row_position:r}, by, at:now}); });
+  }
   else {
    const match={}; if(d.location.annotation_marker) match.annotation_marker=d.location.annotation_marker; else if(d.location.row_position) match.row_position=d.location.row_position;
    entries.push({id, target: d.location.annotation_marker?'annotations':'activities', op:'set', match, set:{'<field>':'<value>'}, review_item:d.id, reason:'<why the alternative is right>', source_ref:{page:d.location.page}, by, at:now});
