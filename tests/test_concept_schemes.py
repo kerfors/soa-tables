@@ -87,11 +87,23 @@ def test_notations_equal_the_json_schema_enum(shapes, scheme):
     assert [str(shapes.value(c, SKOS.notation)) for c in in_lists(shapes, prop)[0]] == ENUMS[scheme]
 
 
+# B63: the mark check's lists have no JSON Schema; review_page writes them and sh:in checks them.
+MARK_CHECK_SCHEMES = {"ReadMethod", "PresenceCheck", "NotComparedReason", "ValueCheck"}
+
+
 def test_every_scheme_is_checked():
-    assert set(ENUMS) | {"MatchKind", "ReviewStatus"} == set(R.SCHEMES.values())
+    assert set(ENUMS) | {"MatchKind", "ReviewStatus"} | MARK_CHECK_SCHEMES == set(R.SCHEMES.values())
 
 
-@pytest.mark.parametrize("prop", sorted(R.SCHEMES, key=str), ids=lambda p: str(p).rsplit("/", 1)[1])
+def test_read_method_notations_are_the_extraction_methods_and_text_layer():
+    schema = json.loads((SCHEMAS / "soa-table-extraction.schema.json").read_text(encoding="utf-8"))
+    methods = schema["definitions"]["activity_schedule_value"]["properties"]["method"]["enum"]
+    shapes = rdflib.Graph().parse(R.SHAPES, format="turtle")
+    assert [str(shapes.value(c, SKOS.notation)) for c in in_lists(shapes, R.ST.readMethod)[0]] == ["text_layer"] + methods
+
+
+@pytest.mark.parametrize("prop", sorted((p for p, s in R.SCHEMES.items() if s not in MARK_CHECK_SCHEMES), key=str),
+                         ids=lambda p: str(p).rsplit("/", 1)[1])
 def test_changed_property_carries_its_change_note(shapes, prop):
     """B56 (b): the 11 properties changed in B54 say so in the vocabulary itself."""
     notes = [str(n) for n in shapes.objects(prop, SKOS.changeNote)]

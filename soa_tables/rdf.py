@@ -9,6 +9,8 @@ Inputs (one protocol folder):
   consolidated JSON       the cross-table items (STORED fields below)
   extraction              source_page per activity row (the .verified.json where present)
   corrections sidecar     the decisions (when present)
+  extracted/{protocol}_mark_check.json   the mark-check outcome per extracted mark and the check run (B63), written
+                          by the review step (review_page.py); read here, never recomputed from the PDF
   {protocol}.pdf          the file of record: its sha256 names the file, the pages and every element
   {protocol}_soa_pages/pages.json   physical_page per document page: Page IRIs and st:pageNumber name the
                           physical page of the file of record (tools/page_map.py --physical)
@@ -56,7 +58,11 @@ SCHEMES = {
     ST.segment: "Segment", ST.annotationType: "AnnotationType", ST.placeholderReason: "PlaceholderReason",
     ST.annotationScope: "AnnotationScope", ST.referenceKind: "ReferenceKind", ST.matchKind: "MatchKind",
     ST.reviewStatus: "ReviewStatus", ST.op: "DecisionOp",
+    ST.readMethod: "ReadMethod", ST.presenceCheck: "PresenceCheck", ST.notComparedReason: "NotComparedReason",
+    ST.valueCheck: "ValueCheck",
 }
+# B63: the local id of the protocol's mark check run
+MARK_CHECK_RUN = "mark-check"
 
 
 # =============================================================================
@@ -89,14 +95,27 @@ def load_inputs(soa: Path, sha256: str = None) -> dict:
     extractions = [json.loads(f.read_text()) for f in extraction_files]
     corrections_doc = json.loads(sidecar.read_text()) if sidecar.exists() else None
     physical = {e["doc_page"]: e["physical_page"] for e in json.loads(pages_file.read_text())["pages"]}
+    mark_check_file = soa / "extracted" / f"{pid}_mark_check.json"
+    if not mark_check_file.is_file():
+        raise FileNotFoundError(f"{pid}: no {mark_check_file.name} — rebuild the review page")
+    mark_check = json.loads(mark_check_file.read_text())
+    commit = mark_check["check_run"]["code_commit"]
+    if not HEX40.fullmatch(commit):
+        raise ValueError(f"{pid}: {mark_check_file.name} was written by code_commit {commit!r}; rebuild the review "
+                         f"page from committed code")
+    used = {t["extraction_file"]: t["extraction_sha256"] for t in mark_check["tables"]}
+    read = {f.name: I.sha256_file(f) for f in extraction_files}
+    if used != read:
+        raise ValueError(f"{pid}: {mark_check_file.name} was checked against other extraction files than are read "
+                         f"here (stale check) — rebuild the review page: {sorted(set(used.items()) ^ set(read.items()))}")
     row_names = {(r["table_metadata"]["table_number"], a["activity_id"]): a["activity_name"]
                  for r in resolved for a in r["activities"]}
     items = V.build_matches_model(consolidated, row_names, corrections_doc)["items"]
     inputs = (resolved_files + [consolidated_file] + extraction_files + ([sidecar] if sidecar.exists() else [])
-              + [pages_file])
+              + [pages_file, mark_check_file])
     return {"protocol_id": pid, "pdf": pdf, "sha256": sha256, "resolved": resolved, "consolidated": consolidated,
             "extractions": extractions, "corrections_doc": corrections_doc, "items": items, "physical": physical,
-            "input_paths": inputs}
+            "mark_check": mark_check, "input_paths": inputs}
 
 
 def row_pages(resolved: list, extractions: list) -> dict:
@@ -226,6 +245,20 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
     add(t_node, ST.collectionsCommit, _string(collections_commit))
     add(t_node, ST.codeCommit, _string(code_commit))
 
+    # the mark check run (B63): the review step's run, read from its outcome file
+    run = el(MARK_CHECK_RUN)
+    check_run = inp["mark_check"]["check_run"]
+    add(run, RDF.type, ST.MarkCheckRun)
+    add(run, RDF.type, PROV.Activity)
+    add(run, PROV.used, URIRef(m))
+    add(run, ST.codeCommit, _string(check_run["code_commit"]))
+    add(run, PROV.endedAtTime, _datetime(check_run["generated_at"]))
+    add(t_node, ST.markCheckRun, run)
+    checks_by_table = {t["table_number"]: {(x["row"], x["col"]): x for x in t["marks"]}
+                       for t in inp["mark_check"]["tables"]}
+    if set(checks_by_table) != {r["table_metadata"]["table_number"] for r in resolved}:
+        raise ValueError(f"mark check tables {sorted(checks_by_table)} are not the resolved tables")
+
     # source tables, rows, columns, annotations, cells
     source_tables = {st["table_num"]: st for st in meta["source_tables"]}
     ref_of_row = {(ref["table_num"], ref["activity_id"]): ref
@@ -293,12 +326,23 @@ def build_dataset(inp: dict, collections_commit: str, code_commit: str) -> Datas
             add(node, RDF.type, ST.SourceAnnotation)
             add(node, ST.marker, _string(a["annotation_marker"]))
             add(node, DCT.isPartOf, tn)
+        checks = checks_by_table[t]
+        cells = {(c["row_position"], c["column_position"]) for c in r["activity_schedule"]}
+        if set(checks) != cells:
+            raise ValueError(f"table {t}: the mark check names other cells than the resolved table: "
+                             f"{sorted(set(checks) ^ cells)[:10]}")
         for c in r["activity_schedule"]:
             node = el(mt["cells"][(c["activity_id"], c["column_id"])])
             add(node, RDF.type, ST.SourceCell)
             add(node, ST.row, el(mt["rows"][c["activity_id"]]))
             add(node, ST.column, el(mt["columns"][c["column_id"]]))
             add(node, ST.value, _string(c["cell_value"]))
+            x = checks[(c["row_position"], c["column_position"])]
+            add(node, ST.readMethod, _concept(ST.readMethod, x["method"]))
+            add(node, ST.presenceCheck, _concept(ST.presenceCheck, x["presence"]))
+            if "reason" in x:
+                add(node, ST.notComparedReason, _concept(ST.notComparedReason, x["reason"]))
+            add(node, ST.valueCheck, _concept(ST.valueCheck, x["value"]))
 
     # unified activities
     for ua in cons["unified_activities"]:

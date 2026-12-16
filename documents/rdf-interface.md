@@ -52,6 +52,7 @@ page agree on the pairs as well as on "n open of N".
 | DocumentReference | `u-…-d01` | what a note's text points at, as printed | |
 | Match | `match-{row}--{row}` | a pair of rows consolidation merged, split or kept separate; review status | |
 | Decision | `decision-{entry}` | a sidecar entry (keep, split, merge, refines) with reason, person and time | `prov:Activity` |
+| MarkCheckRun | `mark-check` | the review step's mark check run whose outcome the SourceCells state (B63) | `prov:Activity` |
 
 Element IRIs are `{M}/soa-tables-v1/{localId}`. The SoA-specific terms live under `{B}terms/` (prefix `st:`); provenance
 and document structure use standard terms (next section). `{B}` is `https://kerfors.github.io/soa-tables/id/`, the
@@ -82,6 +83,8 @@ Split by role (B33):
 | `prov:wasDerivedFrom` | UnifiedAnnotation | its printed occurrences (SourceAnnotation) |
 | `prov:wasDerivedFrom` | ConsolidatedCell | its source cell |
 | `prov:endedAtTime` | Decision | when it was decided |
+| `prov:endedAtTime` | MarkCheckRun | when the review step wrote the outcome file |
+| `prov:used` | MarkCheckRun | the File |
 
 `dct:isPartOf` and `prov:wasDerivedFrom` are used on several classes; the subject's `st:` class tells the uses apart.
 
@@ -110,8 +113,27 @@ The TriG files hold the concept IRIs only; the labels are in the vocabulary (the
 | `st:matchKind` | `st:MatchKind` | merged, split, separate |
 | `st:reviewStatus` | `st:ReviewStatus` | decided, open |
 | `st:op` | `st:DecisionOp` | keep, split, merge, refines, within |
+| `st:readMethod` | `st:ReadMethod` | text_layer, raster_pixel_detection, visual_read |
+| `st:presenceCheck` | `st:PresenceCheck` | agreed, differs, not_compared |
+| `st:notComparedReason` | `st:NotComparedReason` | not_in_text_layer, page_unreadable, no_column_map, ambiguous_column_map, column_not_mapped, span_column_unread, row_not_found |
+| `st:valueCheck` | `st:ValueCheck` | same, differs, not_compared |
+
+The four mark check lists (B63) have no JSON Schema enum: `review_page.py` writes them into
+`extracted/{protocol}_mark_check.json` and the shapes check them. A SourceCell carries a value result only where
+presence agreed, and a reason exactly where nothing was compared (`sh:xone` on SourceCellShape).
 
 No mapping to outside vocabularies (transcript, not interpretation); `skos:closeMatch` can be added later.
+
+## Mark check outcome (B63)
+
+Every SourceCell states how the extraction read it (`st:readMethod`) and what the review step's mark check found:
+`st:presenceCheck`, `st:notComparedReason` where not compared, `st:valueCheck`. The outcome is computed once, by
+the review step (`soa_tables/review_page.py`, from the page text layer), and written to
+`extracted/{protocol}_mark_check.json` beside the review page, with the check run: `code_commit`, the SoA PDF's
+sha256 and each extraction file's sha256. `rdf.py` reads that file and never recomputes from the PDF. The graph build
+stops when the file is missing, was written from uncommitted code (`+dirty`), names other extraction files or hashes
+than the build reads, or names other cells than the resolved tables. Marks the page prints and the extraction lacks
+(`page_only` in the file) have no SourceCell and are not in the graph.
 
 ## Changes
 
@@ -119,6 +141,11 @@ Change policy for `st:` terms: no term is removed or renamed silently. A change 
 stays for one release marked `owl:deprecated true` with `dct:isReplacedBy` its successor. The `codeCommit` pin on a
 graph tells which shapes file it was built against. A changed term carries a `skos:changeNote` saying when, in which
 item, and what changed, so the current vocabulary shows its own history (B56).
+
+- 2026-12-15, B63: added the class `st:MarkCheckRun`, the properties `st:markCheckRun`, `st:readMethod`,
+  `st:presenceCheck`, `st:notComparedReason`, `st:valueCheck` and their four concept schemes; `st:codeCommit` is also
+  on a MarkCheckRun; `prov:used` (MarkCheckRun → File). SourceCellShape requires read method, presence and value
+  result. Additive for consumers; every TriG gains the triples.
 
 - 2026-12-04, B49: added `st:coversColumn` (UnifiedColumn → UnifiedColumn: a combined column stands for main
   columns; ConsolidatedCell → UnifiedColumn: the main columns a cell of such a column applies to, stated or, for 'X',

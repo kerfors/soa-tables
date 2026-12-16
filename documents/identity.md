@@ -107,6 +107,7 @@ re-extraction).
 |---|---|---|
 | Match | `match-t01-r012--t02-r004` | the two source rows of a cross-table match, local ids sorted |
 | Decision | `decision-ccorr-003` | the entry `id` in the consolidation corrections sidecar |
+| Mark check run | `mark-check` | one per transcription: the review step's run that wrote `extracted/{protocol}_mark_check.json` (B63) |
 
 - A match is a pair of rows the consolidation merged on similarity, kept apart as a near match, or split by a
   decision. It is named after its two rows, not after the unified activity, so it keeps its IRI when other items are

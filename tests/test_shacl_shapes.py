@@ -25,7 +25,7 @@ SHARED_ROW_PROPERTIES = (ST.rowPosition, DCT.isPartOf, ST.onPage)
 # B33: the st: properties replaced by standard terms; none may occur again (documents/rdf-interface.md, Changes)
 RETIRED = ("inFile", "inTable", "studyKey", "ofFile", "consolidatedAt", "title", "member", "occurrence", "decidedAt")
 STANDARD_PATHS = {PROV.wasDerivedFrom, PROV.hadPrimarySource, PROV.generatedAtTime, PROV.endedAtTime,
-                  DCT.isPartOf, DCT.identifier, DCT.title}
+                  DCT.isPartOf, DCT.identifier, DCT.title, PROV.used}
 
 
 @pytest.fixture(scope="module")
@@ -182,7 +182,8 @@ COVERS = {
              ':u-t01-c005 a st:UnifiedColumn ; st:compositeLabel "M3" ; st:segment st:Segment-main ; prov:wasDerivedFrom :t01-c005 .\n'
              ':u-t02-c002 a st:UnifiedColumn ; st:compositeLabel "M2, M3" ; st:segment st:Segment-main ;'
              ' prov:wasDerivedFrom :t02-c002 ; st:coversColumn :u-t01-c004 , :u-t01-c005 .'),
-    "cells": (':t02-r001-c002 a st:SourceCell ; st:row :t02-r001 ; st:column :t02-c002 ; st:value "M2 only" .\n'
+    "cells": (':t02-r001-c002 a st:SourceCell ; st:row :t02-r001 ; st:column :t02-c002 ; st:value "M2 only" ;'
+              ' st:readMethod st:ReadMethod-text_layer ; st:presenceCheck st:PresenceCheck-agreed ; st:valueCheck st:ValueCheck-same .\n'
               ':u-t01-r001-c002 a st:ConsolidatedCell ; st:activity :u-t01-r001 ; st:column :u-t02-c002 ; st:value "M2 only" ;'
               ' prov:wasDerivedFrom :t02-r001-c002 ; st:coversColumn :u-t01-c004 .'),
     "decision2": (':decision-ccorr-002 a st:Decision ; st:op st:DecisionOp-covers ; st:decisionSource :t02-c002 ; st:decisionTarget :u-t01-c004 .\n'
@@ -236,6 +237,45 @@ def test_column_property_value_row_is_a_property_row(shapes):
     conforms, found = validate(shapes, graph(**broken))
     assert not conforms
     assert found == {(ST.propertyRow, SH.ClassConstraintComponent)}
+
+
+def mark_check_cell(outcome: str) -> dict:
+    """B63: a source cell with read method and mark check outcome (presence, reason, value)."""
+    return {"cols": ':t01-c002 a st:SourceColumn ; st:columnPosition 2 ; dct:isPartOf :t01 .',
+            "cells": (':t01-r001-c002 a st:SourceCell ; st:row :t01-r001 ; st:column :t01-c002 ; st:value "X" ;'
+                      ' st:readMethod st:ReadMethod-raster_pixel_detection ; ' + outcome + ' .')}
+
+
+@pytest.mark.parametrize("outcome", [
+    "st:presenceCheck st:PresenceCheck-agreed ; st:valueCheck st:ValueCheck-same",
+    "st:presenceCheck st:PresenceCheck-agreed ; st:valueCheck st:ValueCheck-differs",
+    "st:presenceCheck st:PresenceCheck-differs ; st:valueCheck st:ValueCheck-not_compared",
+    ("st:presenceCheck st:PresenceCheck-not_compared ; st:notComparedReason st:NotComparedReason-not_in_text_layer ;"
+     " st:valueCheck st:ValueCheck-not_compared"),
+])
+def test_mark_check_outcome_conforms(shapes, outcome):
+    assert validate(shapes, graph(**mark_check_cell(outcome))) == (True, set())
+
+
+@pytest.mark.parametrize("outcome", [
+    "st:presenceCheck st:PresenceCheck-agreed ; st:valueCheck st:ValueCheck-not_compared",
+    "st:presenceCheck st:PresenceCheck-differs ; st:valueCheck st:ValueCheck-same",
+    "st:presenceCheck st:PresenceCheck-not_compared ; st:valueCheck st:ValueCheck-not_compared",
+    ("st:presenceCheck st:PresenceCheck-agreed ; st:notComparedReason st:NotComparedReason-row_not_found ;"
+     " st:valueCheck st:ValueCheck-same"),
+])
+def test_mark_check_outcome_that_contradicts_itself_fails(shapes, outcome):
+    conforms, found = validate(shapes, graph(**mark_check_cell(outcome)))
+    assert not conforms
+    assert found == {(None, SH.XoneConstraintComponent)}
+
+
+def test_source_cell_without_read_method_or_presence_check_fails(shapes):
+    cell = mark_check_cell("st:valueCheck st:ValueCheck-not_compared")
+    cell["cells"] = cell["cells"].replace(" st:readMethod st:ReadMethod-raster_pixel_detection ;", "")
+    conforms, found = validate(shapes, graph(**cell))
+    assert not conforms
+    assert {(ST.readMethod, SH.MinCountConstraintComponent), (ST.presenceCheck, SH.MinCountConstraintComponent)} <= found
 
 
 BROKEN = {

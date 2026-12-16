@@ -9,14 +9,15 @@ Per protocol with a consolidated JSON in the collections (the fixtures hold no f
   P4 open / total matches in the graph = the consolidated page's (visualize.build_matches_model) = review_stats
   P5 every activity row has one page, inside its table's page range; property rows have none
   P9 every Page is the physical page pages.json gives for the document page (rows' source_page, tables' range)
-  P10 standard vocabularies (B33): no retired st: term in the graph; every File, Page, Transcription, SourceTable and
-      Decision carries its added type(s), and no other node does
+  P10 standard vocabularies (B33): no retired st: term in the graph; every File, Page, Transcription, SourceTable,
+      Decision and MarkCheckRun carries its added type(s), and no other node does
 P8, per collection: every protocol folder without a consolidated JSON has an excluded_reason in studies_protocols.xlsx.
 The commits pinned on the transcription are fixed strings here; rdf.build_trig reads them from git.
 Step 5 (section at the end): register.csv at the collections repo root, and the committed TriG per protocol.
 """
 import copy
 import functools
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -83,6 +84,7 @@ def all_local_ids(minted: dict) -> set:
         ids.update(minted["consolidated"][k].values())
     for k in ("properties", "property_values", "document_references", "decisions"):
         ids.update(minted[k].values())
+    ids.add(R.MARK_CHECK_RUN)
     return ids
 
 
@@ -167,7 +169,8 @@ def test_p9_pages_are_the_physical_pages_of_pages_json(case):
 # B33: retired st: properties, and the standard types added to an st: class (documents/rdf-interface.md)
 RETIRED = ("inFile", "inTable", "studyKey", "ofFile", "consolidatedAt", "title", "member", "occurrence", "decidedAt")
 ADDED_TYPES = {ST.File: {R.PROV.Entity, R.FABIO.DigitalManifestation}, ST.Page: {R.FABIO.Page},
-               ST.Transcription: {R.PROV.Entity}, ST.SourceTable: {R.DOCO.Table}, ST.Decision: {R.PROV.Activity}}
+               ST.Transcription: {R.PROV.Entity}, ST.SourceTable: {R.DOCO.Table}, ST.Decision: {R.PROV.Activity},
+               ST.MarkCheckRun: {R.PROV.Activity}}
 
 
 @pytest.mark.parametrize("case", CASES, ids=IDS)
@@ -232,6 +235,51 @@ def test_missing_file_of_record_stops(tmp_path):
     soa.mkdir(parents=True)
     with pytest.raises(FileNotFoundError, match="file of record"):
         R.load_inputs(soa)
+
+
+@pytest.mark.parametrize("change, error, message", [
+    ("missing", FileNotFoundError, "rebuild the review page"),
+    ("dirty", ValueError, "from committed code"),
+    ("stale", ValueError, "stale check"),
+])
+def test_mark_check_missing_from_dirty_code_or_of_other_extractions_stops(tmp_path, change, error, message):
+    """B63: the graph build reads the review step's outcome file and stops rather than state an outcome it cannot
+    trace to a committed check run over the extraction files it reads."""
+    _, pid, soa = first_case()
+    copy_soa = tmp_path / pid / "soa-tables"
+    shutil.copytree(soa / "resolved", copy_soa / "resolved")
+    shutil.copytree(soa / "consolidated", copy_soa / "consolidated")
+    shutil.copytree(soa / "extracted", copy_soa / "extracted")
+    (tmp_path / pid / f"{pid}_soa_pages").mkdir()
+    shutil.copy(soa.parent / f"{pid}_soa_pages" / "pages.json", tmp_path / pid / f"{pid}_soa_pages" / "pages.json")
+    f = copy_soa / "extracted" / f"{pid}_mark_check.json"
+    doc = json.loads(f.read_text())
+    if change == "missing":
+        f.unlink()
+    elif change == "dirty":
+        doc["check_run"]["code_commit"] += "+dirty"
+        f.write_text(json.dumps(doc))
+    else:
+        doc["tables"][0]["extraction_sha256"] = "0" * 64
+        f.write_text(json.dumps(doc))
+    with pytest.raises(error, match=message):
+        R.load_inputs(copy_soa, sha256="a" * 64)
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_every_source_cell_carries_its_mark_check_outcome(case):
+    """B63: read method, presence and value result per SourceCell, as the outcome file gives them."""
+    inp, ds, _, _ = built(case[2])
+    g = R.transcription_graph(ds)
+    from_file = sorted((x["method"], x["presence"], x.get("reason"), x["value"])
+                       for t in inp["mark_check"]["tables"] for x in t["marks"])
+
+    def notation(node, prop):
+        o = g.value(node, prop)
+        return None if o is None else str(o).rsplit("/", 1)[1].split("-", 1)[1]
+    in_graph = sorted((notation(c, ST.readMethod), notation(c, ST.presenceCheck), notation(c, ST.notComparedReason),
+                       notation(c, ST.valueCheck)) for c in g.subjects(RDF.type, ST.SourceCell))
+    assert in_graph == from_file
 
 
 def test_field_on_no_list_stops():

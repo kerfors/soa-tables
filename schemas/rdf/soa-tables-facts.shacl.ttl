@@ -26,13 +26,13 @@
 # - Every node keeps its one st: class, so sh:class st:X keeps working. Added
 #   types, ignored by the closed shapes: File prov:Entity and
 #   fabio:DigitalManifestation; Page fabio:Page; Transcription prov:Entity;
-#   SourceTable doco:Table; Decision prov:Activity.
+#   SourceTable doco:Table; Decision and MarkCheckRun prov:Activity.
 # - Standard properties: dct:isPartOf (Page -> File; source rows, columns and
 #   annotations -> SourceTable), dct:identifier (Study), dct:title
 #   (SourceTable), prov:hadPrimarySource (Transcription -> File),
 #   prov:generatedAtTime (Transcription), prov:wasDerivedFrom (unified items
 #   -> their source elements; ConsolidatedCell -> SourceCell),
-#   prov:endedAtTime (Decision).
+#   prov:endedAtTime (Decision, MarkCheckRun), prov:used (MarkCheckRun -> File).
 # - Change policy for st: (documents/rdf-interface.md, Changes): no st: term is
 #   removed or renamed silently; a change is additive, or the old term stays
 #   one release with owl:deprecated true and dct:isReplacedBy its successor.
@@ -92,6 +92,9 @@ st:Match a rdfs:Class ; rdfs:label "Match" ;
     rdfs:comment "A pair of source activity rows consolidation merged on similarity or by a decision, split by a decision, or kept apart as a near match. The pairs are the items of visualize.build_matches_model (source and target row). Local id match-{rowA}--{rowB}, rows sorted." .
 st:Decision a rdfs:Class ; rdfs:label "Decision" ;
     rdfs:comment "An entry of the consolidation corrections sidecar. Local id decision-{entry id}." .
+st:MarkCheckRun a rdfs:Class ; rdfs:label "Mark check run" ;
+    rdfs:comment "The review step's run that compared every extracted mark with the page text layer (soa_tables/review_page.py, file extracted/{protocol}_mark_check.json). The graph build reads its outcome; it never recomputes it. Local id mark-check." ;
+    skos:changeNote "2026-12-15 (B63): added." .
 
 # ============================================================== properties
 
@@ -102,7 +105,10 @@ st:aboutStudy        a rdf:Property ; rdfs:label "about study" .
 st:consolidator      a rdf:Property ; rdfs:label "consolidator" ; rdfs:comment "The consolidation step and its version, as written in the consolidated JSON." .
 st:schemaVersion     a rdf:Property ; rdfs:label "schema version" ; rdfs:comment "schema_version of the consolidated JSON read." .
 st:collectionsCommit a rdf:Property ; rdfs:label "collections commit" ; rdfs:comment "The collections HEAD the inputs were read at (clean tree)." .
-st:codeCommit        a rdf:Property ; rdfs:label "code commit" ; rdfs:comment "The soa-tables commit that built the graph." .
+st:codeCommit        a rdf:Property ; rdfs:label "code commit" ; rdfs:comment "On a Transcription: the soa-tables commit that built the graph. On a MarkCheckRun: the soa-tables commit that ran the check." ;
+    skos:changeNote "2026-12-15 (B63): also on a MarkCheckRun." .
+st:markCheckRun      a rdf:Property ; rdfs:label "mark check run" ; rdfs:comment "The run whose outcome the cells' readMethod, presenceCheck, notComparedReason and valueCheck state." ;
+    skos:changeNote "2026-12-15 (B63): added." .
 
 # tables, rows, columns, annotations, cells
 st:tableNumber       a rdf:Property ; rdfs:label "table number" .
@@ -120,6 +126,14 @@ st:marker            a rdf:Property ; rdfs:label "marker" ; rdfs:comment "The pr
 st:row               a rdf:Property ; rdfs:label "row" .
 st:column            a rdf:Property ; rdfs:label "column" .
 st:value             a rdf:Property ; rdfs:label "value" .
+st:readMethod        a rdf:Property ; rdfs:label "read method" ; rdfs:comment "How the extraction read the cell (extraction method; absent there = text_layer)." ; rdfs:seeAlso st:ReadMethod ;
+    skos:changeNote "2026-12-15 (B63): added." .
+st:presenceCheck     a rdf:Property ; rdfs:label "presence check" ; rdfs:comment "Whether the page text layer prints a mark in this cell, from the mark check run." ; rdfs:seeAlso st:PresenceCheck ;
+    skos:changeNote "2026-12-15 (B63): added." .
+st:notComparedReason a rdf:Property ; rdfs:label "not compared reason" ; rdfs:comment "Why the mark check did not compare the cell; only where presenceCheck is not_compared." ; rdfs:seeAlso st:NotComparedReason ;
+    skos:changeNote "2026-12-15 (B63): added." .
+st:valueCheck        a rdf:Property ; rdfs:label "value check" ; rdfs:comment "Whether the printed value equals the extracted value (B23 29c normalisation); compared only where presenceCheck is agreed." ; rdfs:seeAlso st:ValueCheck ;
+    skos:changeNote "2026-12-15 (B63): added." .
 
 # properties (header bands)
 st:level             a rdf:Property ; rdfs:label "level" ; rdfs:comment "hierarchical_level; absent where the band has none." .
@@ -475,6 +489,90 @@ st:DecisionOp-cell_covers a skos:Concept ; skos:inScheme st:DecisionOp ;
     skos:notation "cell_covers" ; skos:prefLabel "cell_covers" ;
     skos:definition "The source (a cell of a combined column) applies to the main columns the entry lists, a subset of the columns the combined column covers." .
 
+st:ReadMethod a skos:ConceptScheme ; rdfs:label "Read method" ;
+    rdfs:comment "How the extraction read a cell (B63)." ;
+    rdfs:seeAlso st:readMethod ;
+    skos:hasTopConcept
+        st:ReadMethod-text_layer ,
+        st:ReadMethod-raster_pixel_detection ,
+        st:ReadMethod-visual_read .
+st:ReadMethod-text_layer a skos:Concept ; skos:inScheme st:ReadMethod ;
+    skos:notation "text_layer" ; skos:prefLabel "text layer" ;
+    skos:definition "Read from the PDF text layer by coordinates (pdftotext -bbox); the extraction records no method." .
+st:ReadMethod-raster_pixel_detection a skos:Concept ; skos:inScheme st:ReadMethod ;
+    skos:notation "raster_pixel_detection" ; skos:prefLabel "raster pixel detection" ;
+    skos:definition "Detected from rendered-page pixels (dark-pixel counts in a row band by column band rectangle)." .
+st:ReadMethod-visual_read a skos:Concept ; skos:inScheme st:ReadMethod ;
+    skos:notation "visual_read" ; skos:prefLabel "visual read" ;
+    skos:definition "Read by eye from the rendered page." .
+
+st:PresenceCheck a skos:ConceptScheme ; rdfs:label "Presence check" ;
+    rdfs:comment "The mark check's result for an extracted mark: does the page text layer print a mark there (B63)." ;
+    rdfs:seeAlso st:presenceCheck ;
+    skos:hasTopConcept
+        st:PresenceCheck-agreed ,
+        st:PresenceCheck-differs ,
+        st:PresenceCheck-not_compared .
+st:PresenceCheck-agreed a skos:Concept ; skos:inScheme st:PresenceCheck ;
+    skos:notation "agreed" ; skos:prefLabel "agreed" ;
+    skos:definition "The page prints a mark in the cell (a merged-cell span: anywhere under it)." .
+st:PresenceCheck-differs a skos:Concept ; skos:inScheme st:PresenceCheck ;
+    skos:notation "differs" ; skos:prefLabel "differs" ;
+    skos:definition "The page text layer shows no mark in the cell; the cell was read from the text layer." .
+st:PresenceCheck-not_compared a skos:Concept ; skos:inScheme st:PresenceCheck ;
+    skos:notation "not_compared" ; skos:prefLabel "not compared" ;
+    skos:definition "The check could not compare the cell; notComparedReason says why. The mark has no mechanical check." .
+
+st:NotComparedReason a skos:ConceptScheme ; rdfs:label "Not compared reason" ;
+    rdfs:comment "Why the mark check did not compare an extracted mark (B63)." ;
+    rdfs:seeAlso st:notComparedReason ;
+    skos:hasTopConcept
+        st:NotComparedReason-not_in_text_layer ,
+        st:NotComparedReason-page_unreadable ,
+        st:NotComparedReason-no_column_map ,
+        st:NotComparedReason-ambiguous_column_map ,
+        st:NotComparedReason-column_not_mapped ,
+        st:NotComparedReason-span_column_unread ,
+        st:NotComparedReason-row_not_found .
+st:NotComparedReason-not_in_text_layer a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "not_in_text_layer" ; skos:prefLabel "not in text layer" ;
+    skos:definition "Read from the rendered page (pixels or by eye) where the text layer shows nothing, such as a drawn arrow." .
+st:NotComparedReason-page_unreadable a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "page_unreadable" ; skos:prefLabel "page unreadable" ;
+    skos:definition "The page has no text layer, prints the table rotated, or has no rule-line grid." .
+st:NotComparedReason-no_column_map a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "no_column_map" ; skos:prefLabel "no column map" ;
+    skos:definition "No header row could be read and the page's column count differs from the table's." .
+st:NotComparedReason-ambiguous_column_map a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "ambiguous_column_map" ; skos:prefLabel "ambiguous column map" ;
+    skos:definition "The header rows read a column twice or out of order (B23 29b)." .
+st:NotComparedReason-column_not_mapped a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "column_not_mapped" ; skos:prefLabel "column not mapped" ;
+    skos:definition "The page's column map places no page column at this column position." .
+st:NotComparedReason-span_column_unread a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "span_column_unread" ; skos:prefLabel "span column unread" ;
+    skos:definition "The cell is in a merged-cell span with a column the map could not read." .
+st:NotComparedReason-row_not_found a skos:Concept ; skos:inScheme st:NotComparedReason ;
+    skos:notation "row_not_found" ; skos:prefLabel "row not found" ;
+    skos:definition "The activity row was not found on a readable page." .
+
+st:ValueCheck a skos:ConceptScheme ; rdfs:label "Value check" ;
+    rdfs:comment "The mark check's value result for an extracted mark (B23 29c, B63)." ;
+    rdfs:seeAlso st:valueCheck ;
+    skos:hasTopConcept
+        st:ValueCheck-same ,
+        st:ValueCheck-differs ,
+        st:ValueCheck-not_compared .
+st:ValueCheck-same a skos:Concept ; skos:inScheme st:ValueCheck ;
+    skos:notation "same" ; skos:prefLabel "same" ;
+    skos:definition "The printed value equals the extracted value (spaces, line breaks, dash kinds and font forms ignored; the cell's note markers and the row's annotation words left out)." .
+st:ValueCheck-differs a skos:Concept ; skos:inScheme st:ValueCheck ;
+    skos:notation "differs" ; skos:prefLabel "differs" ;
+    skos:definition "The printed value differs from the extracted value: an extraction error or a reading artefact. A note, not a mark difference." .
+st:ValueCheck-not_compared a skos:Concept ; skos:inScheme st:ValueCheck ;
+    skos:notation "not_compared" ; skos:prefLabel "not compared" ;
+    skos:definition "No value compared: the presence check did not agree." .
+
 # ============================================================== shapes
 
 st:FileShape a sh:NodeShape ;
@@ -506,7 +604,16 @@ st:TranscriptionShape a sh:NodeShape ;
         [ sh:path st:consolidator ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:schemaVersion ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:collectionsCommit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] ,
-        [ sh:path st:codeCommit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] .
+        [ sh:path st:codeCommit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] ,
+        [ sh:path st:markCheckRun ; sh:class st:MarkCheckRun ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+st:MarkCheckRunShape a sh:NodeShape ;
+    sh:targetClass st:MarkCheckRun ;
+    sh:closed true ; sh:ignoredProperties ( rdf:type ) ;
+    sh:property
+        [ sh:path prov:used ; sh:class st:File ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path st:codeCommit ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] ,
+        [ sh:path prov:endedAtTime ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 # ---------------------------------------------------------- as printed
 
@@ -571,7 +678,26 @@ st:SourceCellShape a sh:NodeShape ;
     sh:property
         [ sh:path st:row ; sh:class st:SourceActivityRow ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
         [ sh:path st:column ; sh:class st:SourceColumn ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ,
-        [ sh:path st:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+        [ sh:path st:value ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path st:readMethod ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:in ( st:ReadMethod-text_layer st:ReadMethod-raster_pixel_detection st:ReadMethod-visual_read ) ] ,
+        [ sh:path st:presenceCheck ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:in ( st:PresenceCheck-agreed st:PresenceCheck-differs st:PresenceCheck-not_compared ) ] ,
+        [ sh:path st:notComparedReason ; sh:maxCount 1 ;
+          sh:in ( st:NotComparedReason-not_in_text_layer st:NotComparedReason-page_unreadable st:NotComparedReason-no_column_map st:NotComparedReason-ambiguous_column_map st:NotComparedReason-column_not_mapped st:NotComparedReason-span_column_unread st:NotComparedReason-row_not_found ) ] ,
+        [ sh:path st:valueCheck ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:in ( st:ValueCheck-same st:ValueCheck-differs st:ValueCheck-not_compared ) ] ;
+    # B63: a value is compared only where presence agreed; a reason is given exactly where nothing was compared.
+    sh:xone (
+        [ sh:property [ sh:path st:presenceCheck ; sh:hasValue st:PresenceCheck-agreed ] ,
+                      [ sh:path st:valueCheck ; sh:not [ sh:hasValue st:ValueCheck-not_compared ] ] ,
+                      [ sh:path st:notComparedReason ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path st:presenceCheck ; sh:hasValue st:PresenceCheck-differs ] ,
+                      [ sh:path st:valueCheck ; sh:hasValue st:ValueCheck-not_compared ] ,
+                      [ sh:path st:notComparedReason ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path st:presenceCheck ; sh:hasValue st:PresenceCheck-not_compared ] ,
+                      [ sh:path st:valueCheck ; sh:hasValue st:ValueCheck-not_compared ] ,
+                      [ sh:path st:notComparedReason ; sh:minCount 1 ] ] ) .
 
 # ---------------------------------------------------------- consolidated
 
