@@ -125,6 +125,28 @@ def test_marks_read_from_the_image_in_an_uncompared_span_are_set_aside_not_agree
     assert t1["checks"]["mark_disagreements"] == []
 
 
+@needs_nct04573309
+def test_mark_check_names_every_extracted_mark_once_and_agrees_with_the_checks_tab():
+    """B63: the outcome file holds one entry per extracted mark; its counts are the Checks tab's
+    (set aside = not compared, not in text layer); a value is compared only where presence agreed."""
+    from collections import Counter
+    model = build_review_model("NCT04573309", "usdm_data")
+    assert [t["table_number"] for t in model["mark_check"]["tables"]] == [t["number"] for t in model["tables"]]
+    for t, mc in zip(model["tables"], model["mark_check"]["tables"]):
+        keys = [(x["row"], x["col"]) for x in mc["marks"]]
+        assert len(keys) == len(set(keys)) == t["checks"]["marks"]
+        by = Counter((x["presence"], x.get("reason")) for x in mc["marks"])
+        diffs = t["checks"]["mark_disagreements"]
+        assert by[("not_compared", "not_in_text_layer")] == t["checks"]["marks_not_in_text"]
+        assert by[("differs", None)] == sum(1 for d in diffs if d["extracted"])
+        assert len(mc["page_only"]) == sum(1 for d in diffs if not d["extracted"])
+        assert all((x["value"] != "not_compared") == (x["presence"] == "agreed") for x in mc["marks"])
+        assert all(("reason" in x) == (x["presence"] == "not_compared") for x in mc["marks"])
+    t1 = model["mark_check"]["tables"][0]
+    assert sum(1 for x in t1["marks"] if x.get("reason") == "not_in_text_layer") == 31
+    assert "mark_checks" not in model["tables"][0] and "page_only" not in model["tables"][0]
+
+
 def test_value_key_ignores_spacing_dash_kind_and_font_forms_not_case():
     from soa_tables.review_page import _value_key
     assert _value_key("40 mg") == _value_key("40\nmg") == "40mg"

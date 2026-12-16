@@ -47,7 +47,9 @@ sys.path.insert(0, str(REPO))
 from soa_tables import config  # noqa: E402
 
 # Closed list: keys whose value is a run timestamp, and text patterns that carry one.
-TS_KEYS = {"resolved_at", "consolidated_at", "generated_at", "audited_at"}
+# code_commit (the mark-check run, B63) is masked too: a file whose only change is the commit
+# is restored and keeps naming the run that produced its content.
+TS_KEYS = {"resolved_at", "consolidated_at", "generated_at", "audited_at", "code_commit"}
 TS_KEY_TEXT = re.compile(r'("(?:' + "|".join(sorted(TS_KEYS)) + r')"\s*:\s*)"[^"]*"')
 TS_GENERATED_TEXT = re.compile(
     r"(?i)(generated\s+)\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[+-]\d{2}:\d{2}|Z| UTC)?")
@@ -61,7 +63,8 @@ MASK = "<ts>"
 # Files the pipeline writes. Dirty before `rebuild` means an earlier run was neither committed
 # nor restored, and rebuild refuses to start.
 GENERATED_SUFFIXES = ("_resolved.json", "_viewer.html", "_consolidated.json", "_consolidated.html",
-                      "_review.html", ".verified.json", "index.html", "sparql.html", "_facts.trig")
+                      "_review.html", ".verified.json", "index.html", "sparql.html", "_facts.trig",
+                      "_mark_check.json")
 
 DETAIL_CAP = 25
 FALLBACK_IDENTITY = ["-c", "user.name=Kerstin Forsberg", "-c", "user.email=kerfors@users.noreply.github.com"]

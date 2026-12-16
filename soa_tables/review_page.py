@@ -23,7 +23,8 @@ Inputs (all read, never modified):
     row_audit.audit_protocol            page assignment, doc-page offset, audit lists
     page_grid                           bands, columns, words
 
-Output: extracted/{NCT}_review.html. Pages are not rendered here: the page
+Output: extracted/{NCT}_review.html, and extracted/{NCT}_mark_check.json: the outcome of the mark
+check for every extracted mark, with the check run that produced it (B63; rdf.py reads it). Pages are not rendered here: the page
 images come pre-rendered (and stamped with their document page number) from
 {NCT}_soa_pages/ beside the PDF, referenced relatively. Each image carries a
 synthetic caption strip below the verbatim page bitmap; pages.json records the
@@ -32,6 +33,7 @@ page fraction so the overlay maps onto the page region only.
 import html as html_lib
 import json
 import re
+import subprocess
 import unicodedata
 from collections import Counter
 from datetime import datetime, timezone
@@ -41,6 +43,7 @@ from . import config
 from .placeholders import display_text
 from .base import PipelineStepBase
 from .corrections import raw_to_corrections_path, review_status
+from .identity import sha256_file
 from .nav import nav_block
 from .page_grid import (cell_text, drop_superscripts, join_words, page_grid, page_words,
                         words_in, Word)
@@ -270,6 +273,10 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
     has_source_page = any("source_page" in a for a in activities.values())
     pages, matched, disagreements, page_mark_total = [], {}, [], 0
     value_notes, values_compared = [], 0
+    # Mark-check outcome per extracted mark (B63): presence (result, reason, doc page), value result.
+    presence: dict[tuple[int, int], tuple] = {}
+    value_result: dict[tuple[int, int], str] = {}
+    page_method: dict[int, tuple] = {}
     for pdf_page in sorted(set(audit_table["pages"]) | set(extra_pages)):
         g = page_grid(pdf, pdf_page)
         words = page_words(pdf, pdf_page)
@@ -298,6 +305,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
             name_to_row.setdefault(name, rp)
         keyed_labels = keyed([n for _, n in cand])
         header_bands, col_map, col_method = _column_map(g, words, props, grid)
+        page_method[pdf_page] = (col_method, doc_page)
         bands = []
         for i, (y0, y1) in enumerate(g.rows):
             text = cell_text(g, labels, i, 0) if g.columns else ""
@@ -356,6 +364,7 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                         value_groups.append(sorted(under))
                 unseen = {cp for cp in ext_cols - page_cols if (row, cp) in read_from_image}
                 set_aside += len(unseen - agreed)
+                span_agreed = set(agreed)
                 agreed |= unseen
                 diff = sorted((ext_cols ^ page_cols) - agreed - uncompared)
                 band["mark_diff"] = [c for c in range(1, len(g.columns)) if col_map[c] in diff]
@@ -371,12 +380,26 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                     printed = _page_value([w for cp in grp for w in words_by_cp[cp]],
                                           own_markers[(row, first)], note_words.get(row, set()), value)
                     values_compared += 1
+                    for cp in grp:
+                        value_result[(row, cp)] = "same" if _value_key(printed) == _value_key(value) else "differs"
                     if _value_key(printed) != _value_key(value):
                         value_notes.append({"page": pdf_page, "doc_page": doc_page, "row": row, "cols": grp,
                                             "extracted": value, "on_page": printed})
                 for cp in diff:
                     disagreements.append({"page": pdf_page, "row": row, "col": cp,
                                           "extracted": cp in ext_cols, "on_page": cp in page_cols})
+                # The branch each extracted mark of the row took above (B63).
+                for cp in marks.get(row, set()):
+                    if cp not in on_page:
+                        presence[(row, cp)] = ("not_compared", "column_not_mapped", doc_page)
+                    elif cp in unseen - span_agreed:
+                        presence[(row, cp)] = ("not_compared", "not_in_text_layer", doc_page)
+                    elif cp in uncompared:
+                        presence[(row, cp)] = ("not_compared", "span_column_unread", doc_page)
+                    elif cp in diff:
+                        presence[(row, cp)] = ("differs", None, doc_page)
+                    else:
+                        presence[(row, cp)] = ("agreed", None, doc_page)
             bands.append(band)
         pages.append({"pdf_page": pdf_page, "doc_page": doc_page, "physical_page": entry["physical_page"],
                       "width_pt": g.width_pt,
@@ -385,6 +408,30 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                       "unreadable": unreadable.get(pdf_page),
                       "bands": bands, "img": f"{image_rel}/{entry['file']}",
                       "page_frac": round(entry["page_height_px"] / entry["height_px"], 4)})
+
+    # Marks the page loop did not reach, and why (B63).
+    pdf_of_doc = {dp: pp for pp, (_, dp) in page_method.items()}
+    mark_checks = []
+    for c in extraction["activity_schedule"]:
+        key = (c["row_position"], c["column_position"])
+        if key in presence:
+            result, reason, doc_page = presence[key]
+        elif key[0] in matched:
+            pdf_page = matched[key[0]][0]
+            result, doc_page = "not_compared", page_method[pdf_page][1]
+            reason = ("page_unreadable" if unreadable.get(pdf_page)
+                      else {"none": "no_column_map", "ambiguous": "ambiguous_column_map"}[page_method[pdf_page][0]])
+        else:
+            result, doc_page = "not_compared", activities[key[0]].get("source_page")
+            reason = "page_unreadable" if unreadable.get(pdf_of_doc.get(doc_page)) else "row_not_found"
+        entry = {"row": key[0], "col": key[1], "doc_page": doc_page, "method": c.get("method", "text_layer"),
+                 "presence": result}
+        if reason:
+            entry["reason"] = reason
+        entry["value"] = value_result.get(key, "not_compared")
+        mark_checks.append(entry)
+    page_only = [{"row": d["row"], "col": d["col"], "doc_page": page_method[d["page"]][1]}
+                 for d in disagreements if not d["extracted"]]
 
     applied = []
     if sidecar and sidecar.exists():
@@ -412,6 +459,8 @@ def _table_model(extraction: dict, sidecar: Path | None, audit_table: dict, pdf:
                        for rp, a in sorted(activities.items())],
         "annotations": annotations,
         "marker_carriers": marker_carriers,
+        "mark_checks": mark_checks,
+        "page_only": page_only,
         "pages": pages,
         "review_items": extraction.get("review_items", []),
         "applied": applied,
@@ -498,7 +547,7 @@ def build_review_model(protocol_id: str, collection: str) -> dict:
                   if pa["table_index"] is None]
     unreadable = _unreadable_pages(audit)
 
-    tables = []
+    tables, mark_tables = [], []
     for ef in extraction_files:
         extraction = _load(ef)
         meta = extraction["table_metadata"]
@@ -510,8 +559,11 @@ def build_review_model(protocol_id: str, collection: str) -> dict:
         raw = ef.with_name(ef.name.replace(".verified.json", ".json"))
         resolved_path = config.get_resolved_dir(protocol_id, collection) / config.extraction_to_resolved_filename(raw.name)
         resolved = _load(resolved_path) if resolved_path.exists() else None
-        tables.append(_table_model(extraction, raw_to_corrections_path(raw), audit_by_table[tnum], pdf, resolved,
-                                   page_imgs, image_rel, extra_pages=extra, unreadable=unreadable))
+        t = _table_model(extraction, raw_to_corrections_path(raw), audit_by_table[tnum], pdf, resolved,
+                         page_imgs, image_rel, extra_pages=extra, unreadable=unreadable)
+        mark_tables.append({"table_number": tnum, "extraction_file": ef.name, "extraction_sha256": sha256_file(ef),
+                            "marks": t.pop("mark_checks"), "page_only": t.pop("page_only")})
+        tables.append(t)
 
     status = review_status(config.get_extracted_dir(protocol_id, collection))
     decided = {i["id"]: ", ".join(i["correction_ids"]) for i in status["items"] if i["decided"]}
@@ -526,7 +578,29 @@ def build_review_model(protocol_id: str, collection: str) -> dict:
         "pdf": pdf.name, "image_dir": image_rel, "tables": tables, "decided": decided,
         "review_status": {k: status[k] for k in ("total", "open", "decided")},
         "across": _across_tables(consolidated),
+        "mark_check": {"soa_pdf": pdf.name, "soa_pdf_sha256": sha256_file(pdf), "tables": mark_tables},
     }
+
+
+MARK_CHECK_SCHEMA_VERSION = "1.0"
+
+
+def _code_commit() -> str:
+    """The soa-tables HEAD, with '+dirty' when soa_tables/ or schemas/ has changes (rdf.py refuses such a file)."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(config.REPO_ROOT), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+    head = git("rev-parse", "HEAD")
+    return head + "+dirty" if git("status", "--porcelain", "--", "soa_tables", "schemas") else head
+
+
+def mark_check_document(model: dict, code_commit: str) -> dict:
+    """The mark-check outcome file (B63): one entry per extracted mark, the check run as provenance."""
+    mc = model["mark_check"]
+    return {"schema_version": MARK_CHECK_SCHEMA_VERSION, "protocol_id": model["protocol_id"],
+            "check_run": {"generated_at": model["generated_at"], "code_commit": code_commit,
+                          "soa_pdf": mc["soa_pdf"], "soa_pdf_sha256": mc["soa_pdf_sha256"]},
+            "tables": mc["tables"]}
 
 
 # =============================================================================
@@ -559,8 +633,12 @@ def render_review_html(model: dict) -> str:
 
 def generate_review_page(protocol_id: str, collection: str) -> Path:
     model = build_review_model(protocol_id, collection)
+    checks = mark_check_document(model, _code_commit())
+    del model["mark_check"]
     out = config.get_extracted_dir(protocol_id, collection) / f"{protocol_id}_review.html"
     out.write_text(render_review_html(model), encoding="utf-8")
+    (out.parent / f"{protocol_id}_mark_check.json").write_text(
+        json.dumps(checks, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return out
 
 
