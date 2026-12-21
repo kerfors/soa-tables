@@ -1,42 +1,17 @@
 {
   "note": "Sweep 2 redaction log. Apply with apply_redactions.py after EVERY prompt/taxonomy edit. Must never enter the blind tree.",
-  "prompt_version": "3.9.7",
+  "prompt_version": "3.10.0",
   "taxonomy_version": "v8",
   "copied_unchanged": [
     "schemas/soa-table-extraction.schema.json"
   ],
   "tier_c_kept": [
     "P = predose (§5)",
-    "Fasting / Telephone-visit bands (§1b)",
     "Sample 1, Sample 2 (§2, taxonomy)",
     "See instructions (§5)",
     "responders vs non-responders (prompt §2, taxonomy)"
   ],
   "entries": [
-    {
-      "id": "P1",
-      "tier": "A",
-      "file": "prompts/PDF_TO_JSON_PROMPT.md",
-      "find": "On NCT04677179, 20 of 30 SoA pages are like this and only one page has a vector\ntable.",
-      "replace": "In one protocol of an earlier run, most SoA pages were like this and only one page had a vector\ntable.",
-      "why": "names study; gives its raster page count"
-    },
-    {
-      "id": "P2",
-      "tier": "A",
-      "file": "prompts/PDF_TO_JSON_PROMPT.md",
-      "find": "on NCT03637764 it caught 4 merged-span errors the Excel-verified extraction had missed",
-      "replace": "in an earlier run it caught merged-span errors that an Excel-verified extraction had missed",
-      "why": "names study; gives its merged-span error count"
-    },
-    {
-      "id": "P3",
-      "tier": "A",
-      "file": "prompts/PDF_TO_JSON_PROMPT.md",
-      "find": "on NCT04677179 this nearly dropped a CCI row that carries three marks",
-      "replace": "in an earlier run this nearly dropped a row with a redacted cell that carries marks",
-      "why": "names study; gives a row and its mark count"
-    },
     {
       "id": "P4",
       "tier": "A",

@@ -11,18 +11,6 @@ def add(id_, tier, file, find, replace, why):
     E.append({"id": id_, "tier": tier, "file": file, "find": find, "replace": replace, "why": why})
 
 
-add("P1", "A", PROMPT,
-    "On NCT04677179, 20 of 30 SoA pages are like this and only one page has a vector\ntable.",
-    "In one protocol of an earlier run, most SoA pages were like this and only one page had a vector\ntable.",
-    "names study; gives its raster page count")
-add("P2", "A", PROMPT,
-    "on NCT03637764 it caught 4 merged-span errors the Excel-verified extraction had missed",
-    "in an earlier run it caught merged-span errors that an Excel-verified extraction had missed",
-    "names study; gives its merged-span error count")
-add("P3", "A", PROMPT,
-    "on NCT04677179 this nearly dropped a CCI row that carries three marks",
-    "in an earlier run this nearly dropped a row with a redacted cell that carries marks",
-    "names study; gives a row and its mark count")
 add("P4", "A", PROMPT,
     "on NCT04677179 the whole first body page of Table 4 was missed, taking 14 activities and\n  26 marks with it,",
     "in an earlier run a whole body page of one table was missed, taking its activities and\n  marks with it,",
@@ -114,9 +102,9 @@ add("T5", "B", TAX,
 
 log = {"note": "Sweep 2 redaction log. Apply with apply_redactions.py after EVERY prompt/taxonomy edit. "
                "Must never enter the blind tree.",
-       "prompt_version": "3.9.7", "taxonomy_version": "v8",
+       "prompt_version": "3.10.0", "taxonomy_version": "v8",
        "copied_unchanged": ["schemas/soa-table-extraction.schema.json"],
-       "tier_c_kept": ["P = predose (§5)", "Fasting / Telephone-visit bands (§1b)", "Sample 1, Sample 2 (§2, taxonomy)",
+       "tier_c_kept": ["P = predose (§5)", "Sample 1, Sample 2 (§2, taxonomy)",
                        "See instructions (§5)", "responders vs non-responders (prompt §2, taxonomy)"],
        "entries": E}
 with open("REDACTIONS.json", "w", encoding="utf-8") as f:

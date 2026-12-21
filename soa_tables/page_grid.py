@@ -7,7 +7,7 @@ or image-only SoA pages, which carry no `rects`/`lines`/`curves`) go through
 ONE code path. The text layer, when present, is then assigned to cells by
 position: a word belongs to the cell whose rectangle contains its centre.
 
-Method (prompts/PDF_TO_JSON_PROMPT.md §1d):
+Method (from prompt 3.9.9 §1d; prompt 3.10.0 leaves the reading method open):
     1. Render the page to greyscale at 200 dpi (pdftoppm); ink = grey < 128.
     2. Vertical rules  = pixel columns holding a long unbroken run of ink.
     3. Horizontal rules = within each column band, pixel rows whose ink run
@@ -38,7 +38,7 @@ from pathlib import Path
 # Constants — the calibrated detector
 # =============================================================================
 
-RENDER_DPI = 200                # §1d render resolution
+RENDER_DPI = 200                # render resolution
 INK_MAX_GREY = 128              # grey below this is ink
 MIN_RULE_LENGTH_IN = 0.5        # a rule is at least this long (inches)
 VRULE_MAX_THICKNESS_PX = 12     # thicker than this is a filled area, not a rule
