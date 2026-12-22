@@ -94,6 +94,12 @@ def check_table(path, schema, base):
         f.append(("1 schema", "FAIL", f"schema_name={data.get('schema_name')!r}"))
     if data.get("schema_version") not in schema["properties"]["schema_version"]["enum"]:
         f.append(("1 schema", "FAIL", f"schema_version={data.get('schema_version')!r}"))
+    # The rules_1_4 constraints apply to files stamped 1.4 only, so output of the repo prompt under
+    # an older stamp would pass without being checked against them.
+    latest = schema["properties"]["schema_version"]["enum"][-1]
+    if (data.get("extraction_metadata", {}).get("prompt_version") == PROMPT_VERSION
+            and data.get("schema_version") != latest):
+        f.append(("1 schema", "FAIL", f"schema_version={data.get('schema_version')!r}, prompt {PROMPT_VERSION} writes {latest}"))
     status = data.get("extraction_metadata", {}).get("extraction_status")
     if status != "ready_for_resolution":
         f.append(("1 schema", "FAIL", f"extraction_status={status!r}"))

@@ -130,7 +130,7 @@
         },
         "property_name": {
           "type": "string",
-          "description": "Property name CLEAN of annotation markers. Extracted directly from row label column when present. Synthesized through basic domain interpretation when label column is empty but row clearly contains schedule property data (e.g., period headers spanning columns). Synthesis is acceptable basic interpretation - any domain expert would identify the same pattern."
+          "description": "Property name CLEAN of annotation markers. Extracted directly from row label column when present. Synthesized through basic domain interpretation when label column is empty but row clearly contains schedule property data (e.g., period headers spanning columns). Synthesis is acceptable basic interpretation - any domain expert would identify the same pattern. A synthesised name is the fixed name of the row's property_type: definitions/synthesized_property_name."
         },
         "property_name_source": {
           "type": "object",
@@ -201,7 +201,7 @@
         },
         "annotation_markers": {
           "type": "string",
-          "description": "Comma-separated annotation markers (e.g., 'a,b') extracted from the property name cell. Markers are the table's mechanism for encoding logic that doesn't fit the 2D grid."
+          "description": "Comma-separated annotation markers (e.g., 'a,b') extracted from the property name cell. Markers are the table's mechanism for encoding logic that doesn't fit the 2D grid. These markers are what binds a note to this element: the resolver links a note through this string and uses marker_locations only when no element carries the marker. For every location recorded in an annotation's marker_locations, add the marker here too (except a table-wide note, see annotation_marker)."
         }
       }
     },
@@ -231,7 +231,7 @@
         },
         "cell_value": {
           "type": "string",
-          "description": "Cell content CLEAN of annotation markers. The actual schedule value: visit names, day numbers, timepoints, etc. Example: 'V1' not 'V1ᵃ'. A cell wholly covered by a redaction box is '[redacted in source]'; a partly covered one keeps its visible text with the stamp where the box is (prompt §6)."
+          "description": "Cell content CLEAN of annotation markers. The actual schedule value: visit names, day numbers, timepoints, etc. Example: 'V1' not 'V1ᵃ'. A cell wholly covered by a redaction box is '[redacted in source]'; a partly covered one keeps its visible text with the stamp where the box is ('[remainder redacted in source]' when the box ends the text)."
         },
         "merged_cell_range": {
           "type": "string",
@@ -244,7 +244,7 @@
         },
         "annotation_markers": {
           "type": "string",
-          "description": "Comma-separated annotation markers extracted from this cell (e.g., 'a' from 'V1ᵃ'). Links to annotations array for full footnote text."
+          "description": "Comma-separated annotation markers extracted from this cell (e.g., 'a' from 'V1ᵃ'). Links to annotations array for full footnote text. These markers are what binds a note to this element: the resolver links a note through this string and uses marker_locations only when no element carries the marker. For every location recorded in an annotation's marker_locations, add the marker here too (except a table-wide note, see annotation_marker)."
         },
         "method": {
           "type": "string",
@@ -354,7 +354,7 @@
         },
         "annotation_markers": {
           "type": "string",
-          "description": "Comma-separated annotation markers extracted from the activity name cell. Activity-level footnotes often encode conditional logic, special instructions, or timing details."
+          "description": "Comma-separated annotation markers extracted from the activity name cell. Activity-level footnotes often encode conditional logic, special instructions, or timing details. These markers are what binds a note to this element: the resolver links a note through this string and uses marker_locations only when no element carries the marker. For every location recorded in an annotation's marker_locations, add the marker here too (except a table-wide note, see annotation_marker)."
         }
       }
     },
@@ -384,7 +384,7 @@
         },
         "cell_value": {
           "type": "string",
-          "description": "Cell content CLEAN of annotation markers. Common values: scheduling markers (X, ✓, •), timing text (Week 4, Day 1-3), frequencies (Daily, PRN), continuation indicators (→, ...). Only non-empty cells are emitted in activity_schedule (schedule_grid is complete, with \"\" for empty cells). Example: 'X' not 'Xᵖ'. A cell wholly covered by a redaction box is '[redacted in source]' and is emitted; a partly covered one keeps its visible text with the stamp where the box is (prompt §6)."
+          "description": "Cell content CLEAN of annotation markers. Common values: scheduling markers (X, ✓, •), timing text (Week 4, Day 1-3), frequencies (Daily, PRN), continuation indicators (→, ...). Only non-empty cells are emitted in activity_schedule (schedule_grid is complete, with \"\" for empty cells). Example: 'X' not 'Xᵖ'. A cell wholly covered by a redaction box is '[redacted in source]' and is emitted; a partly covered one keeps its visible text with the stamp where the box is ('[remainder redacted in source]' when the box ends the text)."
         },
         "source_range": {
           "type": "string",
@@ -393,7 +393,7 @@
         },
         "annotation_markers": {
           "type": "string",
-          "description": "Comma-separated annotation markers extracted from this cell (e.g., 'p' from 'Xᵖ'). Cell-level footnotes often encode conditional requirements, special populations, or timing variations."
+          "description": "Comma-separated annotation markers extracted from this cell (e.g., 'p' from 'Xᵖ'). Cell-level footnotes often encode conditional requirements, special populations, or timing variations. These markers are what binds a note to this element: the resolver links a note through this string and uses marker_locations only when no element carries the marker. For every location recorded in an annotation's marker_locations, add the marker here too (except a table-wide note, see annotation_marker)."
         },
         "method": {
           "type": "string",
@@ -424,7 +424,7 @@
       "properties": {
         "annotation_marker": {
           "type": "string",
-          "description": "The marker symbol as plain character (e.g., 'a', 'b', 'p', '1', '*'), not superscript. Normalized for consistent matching."
+          "description": "The marker symbol as plain character (e.g., 'a', 'b', 'p', '1', '*'), not superscript. Normalized for consistent matching. A marker the source does not print is synthesised with exactly one of these prefixes and a number: 'pr' = a cross-reference source_note (an inline label reference, a reference-column entry, or a pointer down whole columns); 'n' = a note printed without a marker (a notes / comments / instructions column cell, an unmarked note paragraph, a sentence in a header or title cell); 'g' = a table-wide note with no specific target, whose marker is on no element's annotation_markers. A synthesised marker never repeats a marker the source prints."
         },
         "annotation_type": {
           "type": "string",
@@ -436,7 +436,7 @@
             "continuation_note",
             "placeholder"
           ],
-          "description": "Classification of annotation. 'footnote'=explanatory notes; 'legend'=symbol definitions (incl. a symbol printed with a superscript, e.g. 'Xa'); 'abbreviation'=term definitions - not emitted since prompt 3.9.0 (abbreviations are not annotations), kept for older extractions; 'source_note'=data source attribution; 'continuation_note'=table continuation indicators; 'placeholder'=a marker with no protocol text behind it (see placeholder_reason); annotation_text is empty."
+          "description": "Classification of annotation. 'footnote'=explanatory notes; 'legend'=symbol definitions (incl. a symbol printed with a superscript, e.g. 'Xa'); 'abbreviation'=term definitions - not emitted since prompt 3.9.0 (abbreviations are not annotations), kept for older extractions and not valid from schema 1.4; 'source_note'=data source attribution; 'continuation_note'=table continuation indicators; 'placeholder'=a marker with no protocol text behind it (see placeholder_reason); annotation_text is empty."
         },
         "placeholder_reason": {
           "type": "string",
@@ -476,7 +476,7 @@
         },
         "marker_locations": {
           "type": "array",
-          "description": "All locations where this annotation marker appears in the table. Enables traceability from annotation to the specific cells/elements it qualifies. Essential for reconstructing conditional logic.",
+          "description": "All locations where this annotation marker appears in the table. Enables traceability from annotation to the specific cells/elements it qualifies. Essential for reconstructing conditional logic. At least one location per annotation. A location does not bind by itself: the element's annotation_markers does.",
           "items": {
             "type": "object",
             "required": [
@@ -508,7 +508,7 @@
               "column_position": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Column position. Required for 'schedule_cell' type to identify exact cell. Omit for 'schedule_property' and 'activity_name' which apply to entire row."
+                "description": "Column position. Required for 'schedule_cell' type to identify exact cell. Omit for 'schedule_property' and 'activity_name' which apply to entire row. A header cell (one schedule_grid entry) is a 'schedule_cell'."
               },
               "method": {
                 "type": "string",
@@ -607,6 +607,92 @@
           "description": "General notes about extraction decisions, ambiguities encountered, or issues for downstream attention"
         }
       }
+    },
+    "no_font_code_points": {
+      "description": "No symbol-font private-use code point (U+E000-U+F8FF) and no U+2011: write the character the page shows.",
+      "pattern": "^[^\\uE000-\\uF8FF\\u2011]*$"
+    },
+    "rules_1_4": {
+      "description": "Constraints for files stamped schema_version 1.4. Older files are not checked against them.",
+      "properties": {
+        "table_metadata": {
+          "allOf": [
+            {"properties": {"table_title": {"$ref": "#/definitions/no_font_code_points"}}},
+            {"if": {"properties": {"table_type": {"const": "track"}}}, "then": {"required": ["track_label"], "properties": {"track_label": {"minLength": 1}}}, "else": {"not": {"required": ["track_label"]}}},
+            {"if": {"properties": {"table_type": {"const": "continuation"}}}, "then": {"required": ["continuation_of"]}}
+          ]
+        },
+        "schedule_properties": {
+          "items": {
+            "required": ["property_type", "hierarchical_level"],
+            "properties": {
+              "property_name": {"$ref": "#/definitions/no_font_code_points"},
+              "property_comment": {"minLength": 1}
+            },
+            "allOf": [
+              {"if": {"properties": {"property_type": {"const": "window"}}}, "then": {"properties": {"hierarchical_level": {"const": null}}}},
+              {"if": {"required": ["property_name_source"], "properties": {"property_name_source": {"required": ["synthesized"], "properties": {"synthesized": {"const": true}}}}}, "then": {"$ref": "#/definitions/synthesized_property_name"}}
+            ]
+          }
+        },
+        "schedule_grid": {
+          "items": {
+            "required": ["cell_value"],
+            "properties": {"cell_value": {"$ref": "#/definitions/no_font_code_points"}},
+            "if": {"required": ["is_merged_cell"], "properties": {"is_merged_cell": {"const": true}}},
+            "then": {"required": ["merged_cell_range"], "properties": {"merged_cell_range": {"minLength": 1}}},
+            "else": {"properties": {"merged_cell_range": {"const": ""}}}
+          }
+        },
+        "activities": {
+          "items": {
+            "required": ["source_page"],
+            "properties": {
+              "activity_name": {"allOf": [{"$ref": "#/definitions/no_font_code_points"}, {"pattern": "^\\S+( \\S+)*$"}]},
+              "activity_name_source": {"properties": {"cell_text": {"$ref": "#/definitions/no_font_code_points"}}}
+            }
+          }
+        },
+        "activity_schedule": {
+          "items": {
+            "required": ["cell_value"],
+            "properties": {"cell_value": {"minLength": 1, "allOf": [{"$ref": "#/definitions/no_font_code_points"}]}}
+          }
+        },
+        "annotations": {
+          "items": {
+            "properties": {
+              "annotation_type": {"not": {"const": "abbreviation"}},
+              "annotation_text": {"$ref": "#/definitions/no_font_code_points"},
+              "marker_locations": {
+                "minItems": 1,
+                "items": {
+                  "allOf": [
+                    {"if": {"properties": {"location_type": {"const": "schedule_cell"}}}, "then": {"required": ["column_position"]}},
+                    {"if": {"properties": {"location_type": {"enum": ["schedule_property", "activity_name"]}}}, "then": {"not": {"required": ["column_position"]}}}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "synthesized_property_name": {
+      "description": "A synthesised property_name is the fixed name of its property_type, numbered from the top where two synthesised rows of one table share a type ('Period 1', 'Period 2'). For 'other': a short noun phrase in sentence case that says what the values are.",
+      "allOf": [
+        {"if": {"properties": {"property_type": {"const": "epoch"}}}, "then": {"properties": {"property_name": {"pattern": "^Epoch( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "period"}}}, "then": {"properties": {"property_name": {"pattern": "^Period( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "cycle"}}}, "then": {"properties": {"property_name": {"pattern": "^Cycle( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "visit"}}}, "then": {"properties": {"property_name": {"pattern": "^Visit( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "study_day"}}}, "then": {"properties": {"property_name": {"pattern": "^Study Day( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "week"}}}, "then": {"properties": {"property_name": {"pattern": "^Week( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "timepoint"}}}, "then": {"properties": {"property_name": {"pattern": "^Timepoint( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "window"}}}, "then": {"properties": {"property_name": {"pattern": "^Window( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "modality"}}}, "then": {"properties": {"property_name": {"pattern": "^Modality( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "condition"}}}, "then": {"properties": {"property_name": {"pattern": "^Condition( [0-9]+)?$"}}}},
+        {"if": {"properties": {"property_type": {"const": "visit_attribute"}}}, "then": {"properties": {"property_name": {"pattern": "^Visit Attribute( [0-9]+)?$"}}}}
+      ]
     }
   },
   "type": "object",
@@ -618,8 +704,8 @@
     },
     "schema_version": {
       "type": "string",
-      "enum": ["1.0", "1.1", "1.2", "1.3"],
-      "description": "Schema version. 1.1 adds property_type 'visit_attribute' and requires table_metadata.table_title. 1.2 adds annotation_type 'placeholder' with placeholder_reason, and review_note (set through corrections sidecars; a verified file keeps the raw file's stamp). 1.3 removes extraction_metadata.verification.excel_file and excel_verified (the Excel route is retired; no file used them; verification stays open, so a file carrying them is still valid). Files stamped 1.0 to 1.2 remain valid. Major version changes indicate breaking changes; minor versions are backward compatible."
+      "enum": ["1.0", "1.1", "1.2", "1.3", "1.4"],
+      "description": "Schema version. 1.1 adds property_type 'visit_attribute' and requires table_metadata.table_title. 1.2 adds annotation_type 'placeholder' with placeholder_reason, and review_note (set through corrections sidecars; a verified file keeps the raw file's stamp). 1.3 removes extraction_metadata.verification.excel_file and excel_verified (the Excel route is retired; no file used them; verification stays open, so a file carrying them is still valid). 1.4 adds the constraints in definitions/rules_1_4, applied only to files stamped 1.4. Files stamped 1.0 to 1.3 remain valid. Major version changes indicate breaking changes; minor versions are backward compatible."
     },
     "extraction_metadata": {
       "$ref": "#/definitions/extraction_metadata",
@@ -683,5 +769,7 @@
     "activity_schedule",
     "annotations"
   ],
+  "if": {"properties": {"schema_version": {"const": "1.4"}}},
+  "then": {"$ref": "#/definitions/rules_1_4"},
   "additionalProperties": false
 }

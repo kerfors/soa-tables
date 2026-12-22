@@ -102,7 +102,7 @@ add("T5", "B", TAX,
 
 log = {"note": "Sweep 2 redaction log. Apply with apply_redactions.py after EVERY prompt/taxonomy edit. "
                "Must never enter the blind tree.",
-       "prompt_version": "3.10.0", "taxonomy_version": "v8",
+       "prompt_version": "3.11.0", "taxonomy_version": "v8",
        "copied_unchanged": ["schemas/soa-table-extraction.schema.json"],
        "tier_c_kept": ["P = predose (§5)", "Sample 1, Sample 2 (§2, taxonomy)",
                        "See instructions (§5)", "responders vs non-responders (prompt §2, taxonomy)"],
